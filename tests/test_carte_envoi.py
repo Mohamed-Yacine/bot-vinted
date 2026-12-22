@@ -6,6 +6,7 @@
       Un changement impossible (prix sous le plancher, marque qui n'a pas fait le vêtement, fibre absente, mot
       interdit, valeur inconnue de Vinted) n'est pas appliqué, et la nouvelle carte dit pourquoi.
 """
+import os
 import time
 import unittest
 from pathlib import Path
@@ -13,7 +14,7 @@ from unittest import mock
 
 import test_pilote
 from test_pilote import ADNENE, YACINE
-from pilote import aiguillage, annonce, base, carte_envoi, cartes, config, prix, publication, stock, vinted
+from pilote import aiguillage, annonce, base, carte_envoi, cartes, config, prix, publication, stock, vinted, vraies_photos
 
 COMPTE = "vittoria_nike"
 ID = "469411475"
@@ -33,6 +34,10 @@ class _Base(unittest.TestCase):
         (dossier / "photos").mkdir(parents=True)
         for n in ("face.png", "plat.png"):
             (dossier / "photos" / n).write_bytes(b"x")
+        for n in (b"devant", b"dos"):                           # règle P10 (22/12/2026) : l'annonce = de vraies photos
+            vraies_photos.ajouter(COMPTE, ident, n)
+        for p in vraies_photos.de(COMPTE, ident):
+            os.utime(p, (time.time() - 3600,) * 2)
         f = dict(id=ident, compte=COMPTE, url=url, titre="Pantalon cargo ample kaki M", description=DESCRIPTION,
                  taille="M / 38", couleur="vert kaki", matiere="95 % Polyester, 5 % Élasthanne", dossier=str(dossier),
                  statut=statut, cree_le=time.time())
@@ -87,11 +92,12 @@ class TestP9Carte(_Base):
         self.assertIn("Titre : Pantalon", recus[0].get("caption") or recus[0]["text"])
         self.assertEqual(len(recus[0]["reply_markup"]["inline_keyboard"][0]), 3)
 
-    def test_la_photo_de_la_carte_montre_toute_l_annonce(self):
+    def test_la_carte_montre_une_vraie_photo(self):
+        """Changé le 22/12/2026 (P10) : la planche du studio ne part plus sur Vinted, la carte ne la montre donc plus."""
         planche = config.DATA / "articles" / ID / "planche.jpg"
         planche.write_bytes(b"x")
         carte_envoi.proposer(COMPTE, ID)
-        self.assertEqual(Path(carte_envoi.actuelle(COMPTE, ID)["photo"]), planche.resolve())
+        self.assertEqual(Path(carte_envoi.actuelle(COMPTE, ID)["photo"]).name, "vraie_001.jpg")
 
     def test_commande_annonce(self):
         self.assertEqual(aiguillage.ordre_annonce("annonce 1475"), "1475")
@@ -251,7 +257,7 @@ class TestP8RienSansAccord(_Base):
     def test_photos_changees_apres_l_accord(self):
         carte_envoi.proposer(COMPTE, ID)
         self.valide()
-        (config.DATA / "articles" / ID / "photos" / "face.png").write_bytes(b"autre photo")
+        vraies_photos.de(COMPTE, ID)[0].write_bytes(b"autre photo")      # P10 : seules les vraies photos comptent
         self.assertEqual(self.partants(), [])
 
     def test_refusee_puis_redemandee(self):

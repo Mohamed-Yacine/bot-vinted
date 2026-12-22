@@ -326,7 +326,7 @@ def adresse_tailscale():
 def main():
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     def version():
-        return max(f.stat().st_mtime for f in (config.DOSSIER / "pilote").glob("*.py"))
+        return max(f.stat().st_mtime for f in (config.DOSSIER / "pilote").rglob("*.py"))
     depart, ip = version(), adresse_tailscale()
     while not ip:
         time.sleep(5)

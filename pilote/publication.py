@@ -5,7 +5,7 @@ RIEN n'est publié ici. Coupée par défaut ; seul « on » en toutes lettres ou
 import time
 from collections import namedtuple
 
-from . import alertes, base, boutique, carte_envoi, chaine, comptes, config, rythme, stock
+from . import alertes, base, boutique, carte_envoi, chaine, comptes, config, rythme, stock, vraies_photos
 
 CLE = "publication"
 
@@ -112,6 +112,8 @@ def resume(maintenant=None):
             d = depart(compte, maintenant)
             lignes.append("• %s : %s%s" % (compte, "« %s » est la prochaine" % d.annonce.titre if d.fiche else d.raison,
                                            " (à partir du %s)" % boutique.jour(d.quand) if d.quand else ""))
+            lignes += ["  📸 %s : %s" % (f["titre"], vraies_photos.manque(f)) for f in publiables(compte)
+                       if not vraies_photos.de(compte, f["id"])]
             lignes += ["  ⏸️ mise de côté 24 h : %s" % f["titre"] for f in publiables(compte) if de_cote(compte, f["id"])]
     return "\n".join(lignes + ["🔑 Compte arrêté : %s (%s)" % (c["nom"], c["arrete"]) for c in boutique.comptes() if c["arrete"]])
 
@@ -127,7 +129,8 @@ def proposer_cartes():
     for compte in config.TAILLE_COMPTE:
         if comptes.de(compte).manque:
             continue
-        liste = [f for f in publiables(compte) if not de_cote(compte, f["id"]) and not carte_envoi.deja_partie(compte, f["id"])]
+        liste = [f for f in publiables(compte) if not de_cote(compte, f["id"]) and not carte_envoi.deja_partie(compte, f["id"])
+                 and vraies_photos.de(compte, f["id"]) and not vraies_photos.arrivent_encore(compte, f["id"])]
         if not liste:
             continue
         libres = [f for f in liste if _attend_une_carte(f)]

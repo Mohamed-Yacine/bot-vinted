@@ -4,6 +4,7 @@ Ajouter une commande = poser un fichier dans ce dossier, et rien d'autre : le re
 la liste, et le pilote l'appelle. Le pilote ne connaît aucune commande par son nom.
 
 L'ORDRE DE PASSAGE est une règle, pas un hasard (`priorite`, petit = regardé en premier) :
+   5  une photo : c'est une vraie photo d'article (P10)
   10  un mot-clé seul (statut, pause, publication…)
   20  une réponse attendue : « ok » d'une vérification Shein, « compte ok », « en ligne 1475 »
   23  « publication off » : coupe tout, donc AVANT une correction ✏️ en cours
@@ -21,8 +22,9 @@ from .. import config
 class Message:
     """Un message reçu d'une personne branchée, et de quoi lui répondre."""
 
-    def __init__(self, texte, nom, chat_id, moi=None, pilote=None):
+    def __init__(self, texte, nom, chat_id, moi=None, pilote=None, photo=None, album=None):
         self.texte, self.nom, self.chat_id, self.moi, self.pilote = texte, nom, chat_id, moi, pilote
+        self.photo, self.album = photo, album          # les numéros Telegram de la photo et de son album ; `texte` = la légende
 
     @property
     def mot(self):

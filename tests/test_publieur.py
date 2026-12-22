@@ -14,7 +14,7 @@ from unittest import mock
 import test_carte_envoi
 import test_pilote
 from test_pilote import ADNENE, YACINE
-from pilote import base, boutique, carte_envoi, chaine, config, controle_prix, gardien, prix, publication, publieur, rythme, stock, verrou
+from pilote import base, boutique, carte_envoi, chaine, config, controle_prix, gardien, prix, publication, publieur, rythme, stock, verrou, vraies_photos
 
 C, ID = test_carte_envoi.COMPTE, test_carte_envoi.ID
 OUI = controle_prix.Verdict(True, "Shein à 10 €")
@@ -145,7 +145,7 @@ class TestRienNePart(_Base):
         """La dernière vérification, juste avant le clic."""
         for nom, change in (("coupée", publication.couper), ("stock", lambda: stock.fixer(C, ID, 0)),
                             ("compte arrêté", lambda: boutique.arreter_compte(C, "x")),
-                            ("photo changée", lambda: (config.DATA / "articles" / ID / "photos" / "face.png").write_bytes(b"z")),
+                            ("photo changée", lambda: vraies_photos.de(C, ID)[0].write_bytes(b"z")),
                             ("trop tard", lambda: setattr(self.permis, "return_value", (False, 1, "nuit")))):
             with self.subTest(nom):
                 self.setUp()

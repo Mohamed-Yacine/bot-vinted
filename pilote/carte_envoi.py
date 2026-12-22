@@ -9,9 +9,8 @@ import hashlib
 import re
 import time
 from dataclasses import replace
-from pathlib import Path
 
-from . import annonce, base, boutique, cartes, champs, prix, stock, vinted
+from . import annonce, base, boutique, cartes, champs, prix, stock, vinted, vraies_photos
 
 FIN = "— fin de l'annonce —"
 # (ce que Yacine lit, le champ de Annonce). La description vient après, sur plusieurs lignes.
@@ -38,7 +37,7 @@ def texte(a, fiche, refus=()):
     lignes = ["⚠️ Pas changé : " + r for r in refus] + ([""] if refus else [])
     lignes += ["%s : %s" % (nom, _montrer(a, champ)) for nom, champ in LIGNES]
     p, n = prix.article(fiche["id"]), stock.combien(fiche["compte"], fiche["id"])
-    infos = "💶 Achat %s · Plancher %s\n📦 %d en stock%s\n📸 %d photo(s)" % (
+    infos = "💶 Achat %s · Plancher %s\n📦 %d en stock%s\n📸 %d vraie(s) photo(s)" % (
         boutique.euros(p["achat"]), boutique.euros(p["plancher"]), n,
         "" if n else " : elle ne partira pas tant que tu n'as pas la pièce (« stock %s 1 »)" % fiche["id"][-4:], len(a.photos))
     return "\n".join(lignes) + "\n\nDescription :\n" + a.description + "\n" + FIN + "\n" + infos
@@ -121,6 +120,8 @@ def proposer(compte, article):
     if not f or f["statut"] != "prete":
         raise PasPrete("la fiche n'est pas prête : elle a encore un doute, ou elle a été refusée")
     p, photos = prix.article(article), vinted.photos_de(f)
+    if not photos:
+        raise PasPrete(vraies_photos.manque(f))
     if not p or not p["prix"] or not p["plancher"]:
         raise PasPrete("je ne connais pas encore son prix d'achat")
     if carte and carte["statut"] == "valide":            # déjà validée un jour : on garde tes modifications
@@ -129,8 +130,7 @@ def proposer(compte, article):
         a = annonce.depuis_fiche(f, p["prix"], photos)
     if a.problemes():
         raise PasPrete(" ; ".join(a.problemes()))
-    planche = Path(f["dossier"]) / "planche.jpg"          # les photos de l'annonce côte à côte
-    n = cartes.creer("envoi", texte(a, f), photo=planche if planche.is_file() else photos[0])
+    n = cartes.creer("envoi", texte(a, f), photo=photos[0])
     with base.connexion() as c:
         c.execute("INSERT INTO envois(carte,compte,article,photos,le) VALUES(?,?,?,?,?)",
                   (n, compte, article, _empreinte(photos), time.time()))
@@ -185,7 +185,7 @@ def validee(compte, article):
     if not carte or carte["statut"] != "valide" or not f:
         return None
     photos = vinted.photos_de(f)
-    if _empreinte(photos) != _envoi(compte, article)["photos"]:
+    if not photos or _empreinte(photos) != _envoi(compte, article)["photos"]:
         return None
     a, plancher = _annonce(carte["texte"], photos), champs.plancher_de(article)
     voulu = vinted.centimes(a.prix)

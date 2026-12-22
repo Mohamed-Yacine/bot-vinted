@@ -29,6 +29,15 @@ class Telegram:
                     continue
                 raise
 
+    def telecharger(self, numero, delai=30):
+        """Le contenu d'une photo reçue, à partir de son numéro Telegram."""
+        chemin = self.appel("getFile", file_id=numero)["file_path"]
+        try:
+            with urllib.request.urlopen(self._racine.replace("/bot", "/file/bot", 1) + chemin, timeout=delai) as r:
+                return r.read()
+        except (OSError, ValueError) as e:
+            raise ErreurTelegram(0, "photo : " + str(e).replace(self._jeton, "***")) from None
+
     def _appel(self, methode, photo, delai, params):
         if photo:
             limite = uuid.uuid4().hex

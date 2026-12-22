@@ -9,6 +9,7 @@ Règles validées par Yacine le 21/12/2026 (tests : tests/test_annonce.py) :
 """
 import re
 import unicodedata
+from pathlib import Path
 from dataclasses import dataclass, field
 
 from . import comptes, config, redaction
@@ -106,7 +107,7 @@ class Annonce:
         p = []
         if not self.photos:
             p.append("aucune photo")
-        elif not any(str(f).endswith("face.png") for f in self.photos):
+        elif not any(Path(f).name == "face.png" or Path(f).name.startswith("vraie_") for f in self.photos):
             p.append("pas de photo portée de face (règle A1)")
         if not self.titre.strip():
             p.append("titre vide")

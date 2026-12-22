@@ -100,7 +100,8 @@ class Pilote:
 
     def _message(self, m):
         chat, auteur = m["chat"], m.get("from", {})
-        texte = (m.get("text") or "").strip()
+        texte = (m.get("text") or m.get("caption") or "").strip()
+        photo = m["photo"][-1]["file_id"] if m.get("photo") else None      # la dernière est la plus grande
         prive = chat.get("type") == "private" and chat["id"] == auteur.get("id")
         mots = texte.split()
         if prive and len(mots) == 2 and mots[0].casefold() in ("/start", "bonjour"):
@@ -111,10 +112,10 @@ class Pilote:
         if not moi:
             journal.warning("IGNORÉ : message d'un inconnu (chat %s, auteur %s)", chat["id"], auteur.get("id"))
             return
-        if not texte:
-            self.dire(chat["id"], "Je ne sais lire que le texte pour l'instant (pas les photos ni les vocaux).")
+        if not texte and not photo:
+            self.dire(chat["id"], "Je ne sais lire que le texte et les photos (pas les vocaux ni les fichiers).")
             return
-        commandes.registre().traiter(commandes.Message(texte, moi["nom"], chat["id"], moi, self))
+        commandes.registre().traiter(commandes.Message(texte, moi["nom"], chat["id"], moi, self, photo, m.get("media_group_id")))
 
     def _bienvenue(self, nom, chat_id, auteur):
         p = config.MEMBRES[nom]["prenom"]
@@ -453,12 +454,12 @@ def surveiller():
 
 
 def version_code():
-    return max(f.stat().st_mtime for f in (config.DOSSIER / "pilote").glob("*.py"))
+    return max(f.stat().st_mtime for f in (config.DOSSIER / "pilote").rglob("*.py"))
 
 
 def code_valide():
     try:
-        for f in (config.DOSSIER / "pilote").glob("*.py"):
+        for f in (config.DOSSIER / "pilote").rglob("*.py"):
             compile(f.read_text(), str(f), "exec")
         return True
     except (SyntaxError, OSError, ValueError):

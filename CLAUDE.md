@@ -53,9 +53,10 @@ c'est l'architecture qui est mauvaise, pas le planning.
   comptes, publication). `pilote/config.py` ne fait que les rassembler et ne bouge plus.
   **On lit toujours `config.X`**, dans le code comme dans les tests : un test peut y remplacer une valeur à la volée.
   Un fichier de `reglages/` ne lit jamais `config` (sinon on tourne en rond).
+- **Un compte Vinted = un fichier** dans `pilote/comptes/` (`COMPTE = Compte("nom", …)`), plus sa taille dans `reglages/comptes.py`.
 - Avant de commencer un chantier, on dit quels fichiers on touche. Deux chantiers ne touchent pas les mêmes.
 - Travail en cours : `pilote/aiguillage.py` et `pilote/__main__.py` ne sont plus que des façades. Restent à découper
-  de la même façon : comptes, Shein, chaîne des fiches, prix, boutique.
+  de la même façon : Shein, chaîne des fiches, prix, boutique.
 
 ## Alertes : l'essentiel seulement, jamais de spam
 - Tout message passe par `pilote/envoi.py` (fonction `envoyer`). Jamais d'appel direct à Telegram ailleurs.
@@ -96,7 +97,7 @@ c'est l'architecture qui est mauvaise, pas le planning.
   Mots de recherche : « coupe-vent vintage », « heavyweight », « boxy », « bomber oversize ».
   La règle « uniquement cargo et outdoor amples » et le style S1–S3 valent pour Vittoria, pas pour Eden.
   Étapes, une à la fois, chacune validée par Yacine avant le code :
-  1. FAIT (22/12/2026). `pilote/comptes.py` = les réglages de chaque compte ; `style.StyleEden` = sa niche. Tests :
+  1. FAIT (22/12/2026). `pilote/comptes/eden.py` = les réglages de chaque compte ; `style.StyleEden` = sa niche. Tests :
      `tests/test_compte_eden.py`, `tests/test_entrepot_ue.py`. Règles validées par Yacine :
      ED1. Chaque compte a ses mots, son style, sa taille. ED2. Eden : homme seulement, bouton 48 (M) (« 38 (M) » = M femme, refusé).
      ED3. Coupe-vent, sweats, doudounes, bombers, pantalons larges PAVTROS ; jamais slim. Les hauts attendent le studio
@@ -344,6 +345,10 @@ R1. (abandonnée le 21/12/2026 par Yacine) On garde la chambre d'origine : devan
 - P6 FAIT (`pilote/gardien.py`, tests : `tests/test_gardien_vinted.py`). Toute action Vinted passe par `Gardien(compte).page_de_vente()`,
   et `controler(page)` est rappelé avant l'envoi. Vérification, déconnexion ou formulaire absent = ce compte s'arrête (en base),
   page laissée ouverte, une alerte avec capture. « compte ok » (Yacine) : le bot relit la page avant de reprendre.
+- P10 FAIT (`pilote/vraies_photos.py`, `pilote/commandes/photo.py`, tests : `tests/test_vraies_photos.py`). Pas de vraie photo de la
+  pièce reçue, pas d'annonce. On l'envoie par Telegram avec la légende « photo <article> » (album possible, 20 max) ;
+  « photo <article> efface » recommence. L'annonce ne contient QUE ces photos : Vinted refuse les photos que le vendeur n'a pas prises
+  lui-même (vinted.fr/help/1120), donc ni les images du studio ni celles de Shein. Photo changée après le ✅ = nouvelle carte.
 - P7 À FAIRE. Bilan du soir : publié, vendu, bloqué.
 
 - DS1 (21/12/2026, les gens n'aiment pas lire ; tests : `tests/test_description_liste.py`) : 2 à 4 phrases

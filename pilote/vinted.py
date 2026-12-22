@@ -455,10 +455,9 @@ def trouver_fiche(compte, ref):
 
 
 def photos_de(fiche):
-    """Les photos de l'annonce, dans l'ordre A1 : portée de face, à plat de face, à plat de dos."""
-    from pathlib import Path
-    d = Path(fiche.get("dossier") or "") / "photos"
-    return [d / n for n in ("face.png", "plat.png", "plat_dos.png") if (d / n).is_file()]
+    """Les photos de l'annonce : UNIQUEMENT les vraies (règle P10). Les images du studio et du fournisseur n'y vont jamais."""
+    from . import vraies_photos
+    return vraies_photos.de(fiche["compte"], fiche["id"])
 
 
 def remplir(page, a, garde):
