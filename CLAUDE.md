@@ -39,6 +39,24 @@ Claude construit le bot avec Yacine, étape par étape.
 - Rien n'est envoyé à une cliente sans carte validée. Une fiche est publiable si elle est validée par carte,
   OU acceptée seule par la chaîne parce qu'elle n'a AUCUN doute (voir section Shein et fiches).
 
+## Architecture : deux personnes doivent pouvoir coder en même temps (22/12/2026)
+
+Règle de base : **un sujet = un fichier**. Si deux travaux différents obligent à modifier le même fichier,
+c'est l'architecture qui est mauvaise, pas le planning.
+
+- **Une commande Telegram = un fichier** dans `pilote/commandes/`, avec une classe qui hérite de `Commande`.
+  Ajouter une commande : poser le fichier, et rien d'autre. Le registre la trouve seul, « aide » la liste,
+  le pilote l'appelle. **Le pilote ne connaît aucune commande par son nom** (test : `tests/test_commandes.py`).
+  L'ordre de passage est une règle écrite (`priorite`), pas un hasard : mot-clé (10), réponse attendue (20),
+  « publication off » (23), correction ✏️ en cours (30), ordres (40), Claude (99).
+- **Un réglage = un domaine** dans `pilote/reglages/` (serveur, equipe, alertes, prix, annonce, shein, studio,
+  comptes, publication). `pilote/config.py` ne fait que les rassembler et ne bouge plus.
+  **On lit toujours `config.X`**, dans le code comme dans les tests : un test peut y remplacer une valeur à la volée.
+  Un fichier de `reglages/` ne lit jamais `config` (sinon on tourne en rond).
+- Avant de commencer un chantier, on dit quels fichiers on touche. Deux chantiers ne touchent pas les mêmes.
+- Travail en cours : `pilote/aiguillage.py` et `pilote/__main__.py` ne sont plus que des façades. Restent à découper
+  de la même façon : comptes, Shein, chaîne des fiches, prix, boutique.
+
 ## Alertes : l'essentiel seulement, jamais de spam
 - Tout message passe par `pilote/envoi.py` (fonction `envoyer`). Jamais d'appel direct à Telegram ailleurs.
 - Ne sonnent que les types de `ALERTES` dans `pilote/config.py` : vente, bordereau, colis, envoi en danger,
