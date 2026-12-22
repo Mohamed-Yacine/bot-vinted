@@ -1,6 +1,6 @@
 """Les comptes Vinted et ce qu'ils cherchent. Un compte = une niche (règles S3 et ED).
 
-Les règles de chaque compte (style, taille homme, entrepôt UE…) sont dans pilote/comptes.py.
+Les règles de chaque compte (style, taille homme, entrepôt UE…) sont dans pilote/comptes/.
 """
 TAILLE_COMPTE = {"vittoria_nike": "M", "eden": "M"}   # la taille du modèle ; le 1er compte est celui par défaut
 # Règle S3 : « cherche » tout seul utilise ces mots, à tour de rôle (niche de Vittoria, précisée le 22/12/2026).

@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 import test_pilote  # noqa: F401
-from pilote import commandes, config
+from pilote import commandes, comptes, config
 from pilote.commandes import Commande, Message, Registre, registre
 
 DOSSIER = Path(commandes.__file__).parent
@@ -130,6 +130,24 @@ class TestB1Reglages(unittest.TestCase):
         with mock.patch.object(config, "STUDIO_PAR_JOUR", 3):
             from pilote import chaine
             self.assertEqual(chaine.config.STUDIO_PAR_JOUR, 3)
+
+
+
+class TestC1Comptes(unittest.TestCase):
+    """Bloc C : un compte Vinted = un fichier dans pilote/comptes/."""
+
+    def test_chaque_fichier_porte_le_nom_de_son_compte(self):
+        fichiers = {f.stem for f in Path(comptes.__file__).parent.glob("*.py") if f.stem != "__init__"}
+        self.assertEqual(fichiers, set(comptes.COMPTES))
+        self.assertEqual(fichiers, set(config.TAILLE_COMPTE))
+
+
+class TestUneSeuleSortie(unittest.TestCase):
+    """La règle « un seul endroit envoie sur Telegram » vaut aussi dans les sous-dossiers."""
+
+    def test_aucun_envoi_direct(self):
+        for f in Path(config.__file__).parent.glob("*/*.py"):
+            self.assertNotRegex(f.read_text(), "sendMessage|sendPhoto", f.name)
 
 
 if __name__ == "__main__":

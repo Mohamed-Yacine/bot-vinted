@@ -1,11 +1,14 @@
 """Les réglages de chaque compte Vinted : un compte = une niche (règles ED1 à ED6, Yacine, 22/12/2026).
 
-Ajouter un compte = une entrée dans COMPTES (et sa taille dans config.TAILLE_COMPTE). Rien d'autre ne le connaît par son nom.
+Ajouter un compte = poser un fichier dans ce dossier avec `COMPTE = Compte("nom", …)`, et sa taille dans config.TAILLE_COMPTE.
+Rien d'autre ne le connaît par son nom (bloc C, 22/12/2026).
 """
+import importlib
+import pkgutil
 import re
 from dataclasses import dataclass
 
-from . import config, redaction_eden, style
+from .. import config, style
 
 
 @dataclass(frozen=True)
@@ -41,13 +44,19 @@ class Compte:
         return not self.taille_fr or not numeros or self.taille_fr in numeros
 
 
-COMPTES = {
-    "eden": Compte("eden", style.StyleEden(types=config.TYPES_STUDIO), recherches="MOTS_EDEN", taille_fr="48", entrepot_ue=True,
-                   homme=True, redaction=redaction_eden.SYSTEME, hors_niche=redaction_eden.HORS_NICHE,
-                   faux_vecu=redaction_eden.FAUX_VECU, recherche_ouverte=True,
-                   manque="connecter le compte à Vinted et vérifier son formulaire"),
-}
+def _decouvrir():
+    trouves = {}
+    for info in pkgutil.iter_modules(__path__):
+        compte = importlib.import_module("%s.%s" % (__name__, info.name)).COMPTE
+        if compte.nom in trouves:
+            raise ValueError("deux fichiers pour le compte « %s »" % compte.nom)
+        trouves[compte.nom] = compte
+    return trouves
+
+
+COMPTES = _decouvrir()
 
 
 def de(nom):
+    """Un compte sans fichier a les réglages d'origine."""
     return COMPTES.get(nom) or Compte(nom, style.Style())
