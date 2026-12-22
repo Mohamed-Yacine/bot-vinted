@@ -2,7 +2,7 @@
 
 Zéro par défaut : un article qu'on n'a pas n'est jamais publiable.
 """
-from . import base, chaine, config
+from . import base, chaine, comptes, config
 
 STOCK_MAX = 99      # au-delà, c'est sûrement une faute de frappe
 SUIVIES = ("prete", "doute", "en_ligne", "a_verifier")
@@ -45,16 +45,23 @@ def _correspond(f, ref):
 
 def trouver(ref):
     """LA fiche désignée ; aucune ou plusieurs = erreur, on ne devine jamais."""
-    trouvees = [f for f in suivies() if _correspond(f, ref)]
+    article, compte = comptes.separer(ref)
+    trouvees = [f for f in suivies() if article and compte in (None, f["compte"]) and _correspond(f, article)]
     if len(trouvees) != 1:
-        raise ArticleIntrouvable("%s « %s »" % ("plusieurs articles pour" if trouvees else "je ne trouve pas", ref))
+        raise ArticleIntrouvable("%s « %s »%s" % (
+            "plusieurs articles pour" if trouvees else "je ne trouve pas", ref,
+            ", précise lequel : " + " ou ".join("« %s »" % reference(f) for f in trouvees[:4]) if trouvees else ""))
     return trouvees[0]
 
 
 def reference(f):
-    """Les derniers chiffres (4 au moins) qui désignent CETTE fiche et aucune autre."""
-    autres = [g["id"] for g in suivies() if g["id"] != f["id"]]
-    return next((f["id"][-n:] for n in range(4, len(f["id"])) if not any(a.endswith(f["id"][-n:]) for a in autres)), f["id"])
+    """Les derniers chiffres (4 au moins) qui désignent CETTE fiche et aucune autre ; le nom du compte en plus si le
+    même article est aussi sur un autre compte (règle MC1)."""
+    toutes = suivies()
+    autres = [g["id"] for g in toutes if g["id"] != f["id"]]
+    chiffres = next((f["id"][-n:] for n in range(4, len(f["id"])) if not any(a.endswith(f["id"][-n:]) for a in autres)), f["id"])
+    ailleurs = any(g["id"] == f["id"] and g["compte"] != f["compte"] for g in toutes)
+    return "%s %s" % (chiffres, f["compte"]) if ailleurs else chiffres
 
 
 def ligne(f):

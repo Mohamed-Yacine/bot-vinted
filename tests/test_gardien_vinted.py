@@ -36,6 +36,8 @@ class Page:
     def evaluate(self, js, *a):
         if js == vinted.FORMULAIRE_LA:
             return self.formulaire
+        if js == gardien.PSEUDO:                 # règle MC3 (22/12/2026) : la page dit quel compte est connecté
+            return C
         if js == gardien.MARQUER:
             self.gardee = True
             return None

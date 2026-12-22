@@ -507,7 +507,7 @@ def essai(compte, ref, envoyer=None):
         with base.connexion() as c:
             c.execute("UPDATE fiches SET titre=?, description=? WHERE id=? AND compte=?",
                       (propre["titre"], propre["description"], f["id"], compte))
-    a_prix = prix.article(f["id"])
+    a_prix = prix.article(f["id"], f["compte"])
     a = annonce.depuis_fiche(propre, a_prix["prix"] if a_prix else None, photos_de(f))
     a = carte_envoi.validee(compte, f["id"]) or a             # une carte validée passe avant la fiche (règle P9)
     problemes = a.problemes() + ["fiche : " + d for d in propre.get("doutes", [])]

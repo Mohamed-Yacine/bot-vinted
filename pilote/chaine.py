@@ -66,11 +66,11 @@ def reporter_correction(f, carte):
         interdits = redaction.phrases_interdites(f["titre"] + "\n" + f["description"])
         if interdits:
             souci = "mots interdits dans ta correction : %s" % ", ".join(sorted(set(interdits)))
-        a, p = prix.article(f["id"]), re.search(r"Prix affiché (\d+)(?:[.,](\d{2}))?", carte["texte"])
+        a, p = prix.article(f["id"], f["compte"]), re.search(r"Prix affiché (\d+)(?:[.,](\d{2}))?", carte["texte"])
         voulu = int(p.group(1)) * 100 + int(p.group(2) or 0) if p else None
         if a and voulu and voulu != a["prix"]:
             try:
-                prix.fixer_a_la_main(f["id"], voulu)
+                prix.fixer_a_la_main(f["id"], voulu, f["compte"])
             except prix.PrixInterdit as e:
                 souci = "prix non changé : %s" % e
     f.update(statut="doute" if souci else "prete", doute=souci, carte=None if not souci else f["carte"])
@@ -201,11 +201,12 @@ def preparer(a, compte):
         f["doutes"].append("la description laisse croire que l'article a été porté (« %s »)" % vecu.group(0))
     if not f.pop("est_cargo"):
         f["doutes"].append(reglages.hors_niche)
-    ancien = prix.article(a["produit"])
+    ancien = prix.article(a["produit"], compte)
     if ancien and ancien["achat"] and a["prix"] > ancien["achat"]:
         f["doutes"].append("prix Shein remonté (%s → %s)" % (boutique.euros(ancien["achat"]), boutique.euros(a["prix"])))
     prix.creer(a["produit"], f["titre"], compte)
-    prix.releve(a["produit"], a["prix"], config.TAILLE_COMPTE[compte], source="Shein, taille %s cliquée" % a["bouton_taille"])
+    prix.releve(a["produit"], a["prix"], config.TAILLE_COMPTE[compte], source="Shein, taille %s cliquée" % a["bouton_taille"],
+                compte=compte)
     if config.TAILLE_COMPTE[compte] not in f["taille"]:
         f["doutes"].append("taille bizarre : « %s » au lieu de %s" % (f["taille"], config.TAILLE_COMPTE[compte]))
     if not f["mesures"].strip():
@@ -276,7 +277,7 @@ def texte_fiche(f, resultat=None):
               "Taille : %s · Couleur : %s · Matière : %s · Marque : %s"
               % (f["taille"], f["couleur"], f["matiere"] or "?", f.get("marque") or config.MARQUE_ANNONCE)]
     try:
-        lignes.append(prix.ligne_carte(f["id"]))
+        lignes.append(prix.ligne_carte(f["id"], f.get("compte")))
     except prix.PrixInterdit as e:
         lignes.append("💶 " + str(e))
     if resultat:
@@ -475,6 +476,8 @@ def chercher(mots, compte, repondre, page=None, maintenant=None):
 
     D'abord on FINIT les fiches déjà rédigées qui attendent leurs photos (prix relu sur Shein, moins de 24 h),
     puis on cherche de nouveaux articles."""
+    if compte not in config.TAILLE_COMPTE:                      # règle MC2
+        return repondre("❌ Rien lancé : je ne connais pas le compte « %s »." % compte)
     if not _une_a_la_fois.acquire(blocking=False):
         return repondre("Une recherche Shein est déjà en cours, je la termine d'abord.")
     try:

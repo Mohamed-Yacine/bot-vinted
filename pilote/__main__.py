@@ -145,6 +145,10 @@ class Pilote:
         ordre = aiguillage.ordre_prix(texte)
         if ordre:
             return self.dire(chat["id"], self._ordre_prix(*ordre))
+        voulu = aiguillage.compte_mal_ecrit(texte, config.TAILLE_COMPTE)
+        if voulu:                                                # règle MC2 : jamais Vittoria à la place d'un autre
+            return self.dire(chat["id"], "❌ Rien lancé : je ne connais pas le compte « %s ». Tu voulais dire « %s » ? "
+                             "Renvoie le message avec ce nom." % (mots[-1], voulu))
         recherche = aiguillage.ordre_cherche(texte, config.TAILLE_COMPTE)
         if recherche:
             return self._en_parallele(self._chercher, chat["id"], *recherche)
@@ -300,11 +304,12 @@ class Pilote:
         c = prix.lire_montant(montant)
         if not c or c <= 0:
             return "Je n'ai pas compris le montant « %s »." % montant
+        article, compte = comptes.separer(ref)
         try:
             if genre == "prix":
-                a = prix.fixer_a_la_main(ref, c)
+                a = prix.fixer_a_la_main(article, c, compte)
                 return "✅ %s : prix fixé à %s. La grille ne le recalculera plus." % (a["titre"], boutique.euros(c))
-            a, n = prix.achat_reel(ref, c)
+            a, n = prix.achat_reel(article, c, compte)
             return "✅ %s : prix d'achat corrigé à %s, plancher %s%s." % (
                 a["titre"], boutique.euros(c), boutique.euros(a["plancher"]),
                 " (marge de %d vente corrigée)" % n if n else "")

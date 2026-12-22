@@ -37,10 +37,10 @@ def _montrer(a, champ):
 def texte(a, fiche, refus=()):
     lignes = ["⚠️ Pas changé : " + r for r in refus] + ([""] if refus else [])
     lignes += ["%s : %s" % (nom, _montrer(a, champ)) for nom, champ in LIGNES]
-    p, n = prix.article(fiche["id"]), stock.combien(fiche["compte"], fiche["id"])
+    p, n = prix.article(fiche["id"], fiche["compte"]), stock.combien(fiche["compte"], fiche["id"])
     infos = "💶 Achat %s · Plancher %s\n📦 %d en stock%s\n📸 %d photo(s)" % (
         boutique.euros(p["achat"]), boutique.euros(p["plancher"]), n,
-        "" if n else " : elle ne partira pas tant que tu n'as pas la pièce (« stock %s 1 »)" % fiche["id"][-4:], len(a.photos))
+        "" if n else " : elle ne partira pas tant que tu n'as pas la pièce (« stock %s 1 »)" % stock.reference(fiche), len(a.photos))
     return "\n".join(lignes) + "\n\nDescription :\n" + a.description + "\n" + FIN + "\n" + infos
 
 
@@ -120,7 +120,7 @@ def proposer(compte, article):
         return carte["id"]
     if not f or f["statut"] != "prete":
         raise PasPrete("la fiche n'est pas prête : elle a encore un doute, ou elle a été refusée")
-    p, photos = prix.article(article), vinted.photos_de(f)
+    p, photos = prix.article(article, compte), vinted.photos_de(f)
     if not p or not p["prix"] or not p["plancher"]:
         raise PasPrete("je ne connais pas encore son prix d'achat")
     if carte and carte["statut"] == "valide":            # déjà validée un jour : on garde tes modifications
@@ -187,17 +187,17 @@ def validee(compte, article):
     photos = vinted.photos_de(f)
     if _empreinte(photos) != _envoi(compte, article)["photos"]:
         return None
-    a, plancher = _annonce(carte["texte"], photos), champs.plancher_de(article)
+    a, plancher = _annonce(carte["texte"], photos), champs.plancher_de(article, compte)
     voulu = vinted.centimes(a.prix)
     if plancher is None or voulu < plancher or a.problemes():
         return None
     # Au premier regard après le ✅, le prix validé devient celui de tout le bot. S'il change ENSUITE (« prix … 35 »),
     # la carte ne dit plus le bon prix : il en faut une nouvelle.
     applique = "carte_prix_applique_%d" % carte["id"]
-    if prix.article(article)["prix"] != voulu:
+    if prix.article(article, compte)["prix"] != voulu:
         if base.lire(applique):
             return None
-        prix.fixer_a_la_main(article, voulu)
+        prix.fixer_a_la_main(article, voulu, compte)
     if not base.lire(applique):
         base.ecrire(applique, "oui")
     return a

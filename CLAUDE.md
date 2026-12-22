@@ -71,6 +71,19 @@ Claude construit le bot avec Yacine, étape par étape.
   Un nouveau compte = un nouveau dossier ; les autres comptes n'y touchent jamais.
 - Images générées avec Codex (compte ChatGPT), sans clé API.
 
+## Plusieurs comptes, aucun mélange (règles MC1–MC4 validées par Yacine le 22/12/2026)
+- MC1 FAIT (tests : `tests/test_deux_comptes.py`). Le même article Shein peut être sur deux comptes : une ligne par compte ET
+  article dans `fiches` et `prix_articles`, donc sa fiche, son prix, son plancher, son stock et ses alertes. Toujours passer le compte :
+  `prix.article(id, compte)`. Sans compte, un article présent deux fois = None ou refus, jamais deviné. Sur Telegram, le bot
+  affiche alors « 4742 eden », à retaper tel quel : « stock 4742 eden 2 », « annonce 4742 eden ».
+- MC2 FAIT (tests : `tests/test_comptes_separes.py`). Nom de compte mal écrit (« cherche … edden », « vittoria ») = rien ne part, le
+  bot propose le bon nom (`aiguillage.compte_mal_ecrit`). Compte absent de `config.TAILLE_COMPTE` = ni recherche ni publication.
+- MC3 FAIT (tests : `tests/test_bon_compte_vinted.py`). `Gardien` lit le pseudo connecté (`gardien.PSEUDO`) à l'ouverture de la page
+  de vente ET juste avant l'envoi. Autre compte ou pseudo illisible = compte arrêté + alerte ; « compte ok » relit avant de reprendre.
+  Pseudo attendu : `Compte.pseudo` = le nom du compte, sauf pour ceux de `COMPTES`, où il faut remplir `vinted=` (Eden : À REMPLIR
+  quand Yacine l'aura connecté ; d'ici là, tout compte est refusé dans son profil).
+- MC4 FAIT (tests : `tests/test_comptes_separes.py`). Chaque compte utilise SES photos modèles et SON profil AdsPower.
+
 ## Planning des comptes (22/12/2026) : un profil = une niche
 - Compte Vittoria (`vittoria_nike`) : EN COURS. Pantalons cargo / outdoor amples, Y2K, vintage 90, rien d'autre (pas de PAVTROS).
 - Compte Eden : EN PRÉPARATION. Compte Vinted créé par Yacine le 22/12/2026, profil AdsPower « Eden ».

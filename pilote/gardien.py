@@ -6,12 +6,18 @@ arrêt immédiat de CE compte, page laissée ouverte, une alerte. Le bot ne touc
 import contextlib
 import time
 
-from . import boutique, config, verifications, verrou, vinted
+from . import boutique, comptes, config, verifications, verrou, vinted
 
 MARQUER = "() => { window.name = 'bot_arret'; }"
+# Le pseudo connecté : la photo du menu en haut à droite, ou les données de la page. Les deux se contredisent = null.
+PSEUDO = r"""() => { const img = document.querySelector('[data-testid="user-menu-button"] img[alt]');
+  const m = document.documentElement.innerHTML.match(/\\?"anon_id\\?":\\?"[^"\\]*\\?",\\?"login\\?":\\?"([^"\\]+)/);
+  const a = img && img.alt.trim(), b = m && m[1];
+  return a && b && a !== b ? null : (a || b || null); }"""
 RAISONS = {"verification": "Vinted demande une vérification « êtes-vous humain »",
            "deconnecte": "Vinted a déconnecté le compte",
-           "inconnu": "la page de vente ne s'affiche pas comme d'habitude"}
+           "inconnu": "la page de vente ne s'affiche pas comme d'habitude",
+           "pseudo_illisible": "je n'arrive pas à lire le pseudo du compte Vinted connecté"}
 PATIENCE = 8          # lectures de la page, toutes les 3 secondes, avant de la dire inhabituelle
 
 
@@ -34,22 +40,34 @@ class Gardien:
             return "inconnu"
         return etat
 
+    def _etat_du_compte(self, page):
+        """`etat`, et en plus : le compte Vinted connecté est bien celui de ce profil (règle MC3). Renvoie (état, raison)."""
+        etat = self.etat(page)
+        if etat == "ok":
+            lu, voulu = page.evaluate(PSEUDO), comptes.de(self.compte).pseudo
+            if not lu:
+                etat = "pseudo_illisible"
+            elif lu.casefold() != voulu.casefold():
+                return "mauvais_compte", "le compte Vinted connecté est « %s », pas « %s »" % (
+                    lu, voulu or "%s (son pseudo Vinted n'est pas encore réglé)" % self.compte)
+        return etat, RAISONS.get(etat, "")
+
     def _ouvrir(self, page):
         page.goto(vinted.URL_VENDRE, wait_until="domcontentloaded", timeout=60000)
         time.sleep(6)
         for _ in range(PATIENCE):
-            etat = self.etat(page)
-            if etat != "inconnu":
+            etat, raison = self._etat_du_compte(page)
+            if etat not in ("inconnu", "pseudo_illisible"):
                 break
             time.sleep(3)          # page lente : on lui laisse sa chance
-        return etat
+        return etat, raison
 
     # --- agir ---
     def controler(self, page, etat=None):
         """À rappeler avant chaque moment important (envoi compris) : une vérification peut arriver en cours de route."""
-        etat = etat or self.etat(page)
+        etat, raison = etat or self._etat_du_compte(page)
         if etat != "ok":
-            self.arreter(page, RAISONS[etat])
+            self.arreter(page, raison)
 
     def arreter(self, page, raison):
         boutique.marquer_arrete(self.compte, raison)          # d'abord l'arrêt : une page figée peut bloquer la suite
@@ -77,7 +95,7 @@ class Gardien:
     def reprendre(self):
         """« compte ok » : relit la page avant de croire. Renvoie True si le compte repart."""
         with verrou.un_seul("vinted_" + self.compte), self.ONGLET(self.compte) as page:
-            if self._ouvrir(page) != "ok":
+            if self._ouvrir(page)[0] != "ok":
                 return False
             self._ranger(page)
         boutique.compte_reconnecte(self.compte)

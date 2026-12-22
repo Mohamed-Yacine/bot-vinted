@@ -97,7 +97,7 @@ class Regles:
         return fibre
 
     def prix(self, v):
-        c, plancher = vinted.centimes(v), plancher_de(self.fiche["id"])
+        c, plancher = vinted.centimes(v), plancher_de(self.fiche["id"], self.fiche["compte"])
         if not c:
             raise Refus("je ne comprends pas le prix « %s »" % v)
         if plancher is None or c < plancher:
@@ -105,6 +105,6 @@ class Regles:
         return annonce.prix_texte(c)
 
 
-def plancher_de(article):
-    a = prix.article(article)
+def plancher_de(article, compte=None):
+    a = prix.article(article, compte)
     return a["plancher"] if a else None

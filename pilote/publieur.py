@@ -13,7 +13,7 @@ import sys
 import time
 from collections import namedtuple
 
-from . import alertes, base, boutique, carte_envoi, controle_prix, gardien, prix, publication, rythme, stock, verrou, vinted
+from . import alertes, base, boutique, carte_envoi, comptes, controle_prix, gardien, prix, publication, rythme, stock, verrou, vinted
 from .vinted import remplir
 
 journal = logging.getLogger("pilote")
@@ -231,20 +231,23 @@ class Publieur:
                       (numero, self.compte, annonce_.titre, annonce_.categorie[-1], centimes, maintenant))
             c.execute("UPDATE publications SET etat='en_ligne',vinted=?,url=? WHERE id=?", (res.numero, res.url, pub))
             c.execute("UPDATE fiches SET statut='en_ligne' WHERE id=? AND compte=?", (fiche["id"], self.compte))
-            c.execute("UPDATE prix_articles SET publie_le=?,baisses=0 WHERE id=?", (maintenant, fiche["id"]))
+            c.execute("UPDATE prix_articles SET publie_le=?,baisses=0 WHERE id=? AND compte=?", (maintenant, fiche["id"], self.compte))
         try:                                               # le message peut échouer, l'annonce est bien notée
-            alertes.regler("publication:" + fiche["id"])
+            alertes.regler(self._cle(fiche))
             alertes.signaler("en_ligne", "%s\n%s sur %s\n%s" % (annonce_.titre, boutique.euros(centimes), self.compte,
                                                         res.url or "(numéro pas lu : regarde ton dressing)"), cle="pub%d" % pub)
         except Exception as e:
             journal.warning("annonce %s en ligne, message non envoyé : %s", numero, e)
+
+    def _cle(self, fiche):
+        return comptes.cle("publication", self.compte, fiche["id"])
 
     def _echec(self, pub, fiche, etat, detail):
         self._ecrire(pub, etat, detail)
         publication.mettre_de_cote(self.compte, fiche["id"])
         self.rythme.noter_passage(time.time())
         alertes.signaler("publication", "« %s » n'est pas partie : %s\nJe la mets de côté 24 h." % (fiche["titre"], detail),
-                         cle="publication:" + fiche["id"])
+                         cle=self._cle(fiche))
         with base.connexion() as c:
             derniers = [l["etat"] for l in c.execute(
                 "SELECT etat FROM publications WHERE compte=? AND etat IN ('en_ligne','ratee','refusee') AND le>? "

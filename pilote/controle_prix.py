@@ -9,7 +9,7 @@ import sys
 import time
 from collections import namedtuple
 
-from . import alertes, base, boutique, chaine, config, prix, shein
+from . import alertes, base, boutique, chaine, comptes, config, prix, shein
 
 journal = logging.getLogger("pilote")
 Verdict = namedtuple("Verdict", "ok raison quand", defaults=(None,))     # quand : réessayer à partir de cette heure
@@ -70,7 +70,7 @@ class ControlePrix:
         self.lecteur = lecteur or LecteurPrudent()
 
     def verifier(self, fiche):
-        article = prix.article(fiche["id"])
+        article = prix.article(fiche["id"], fiche["compte"])
         if not article or not article["prix"] or not article["plancher"]:
             return self._refuser(fiche, "je ne connais pas son prix")
         try:
@@ -90,7 +90,7 @@ class ControlePrix:
 
     @staticmethod
     def _cle(fiche):
-        return "prix_shein:" + fiche["id"]
+        return comptes.cle("prix_shein", fiche["compte"], fiche["id"])
 
     def _refuser(self, fiche, raison):
         alertes.signaler("prix_shein", "%s\nPas publié : %s." % (fiche["titre"], raison), cle=self._cle(fiche))

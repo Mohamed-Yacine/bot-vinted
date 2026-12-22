@@ -20,7 +20,13 @@ class Compte:
     faux_vecu: object = None       # les phrases qui prétendent avoir porté l'article (règle RE5)
     hors_niche: str = "hors niche : ni un cargo, ni un pantalon outdoor ample pour femme"
     recherche_ouverte: bool = False      # vrai = les fiches se fabriquent déjà, même s'il manque encore de quoi publier
+    vinted: str = ""               # son pseudo sur Vinted, s'il n'est pas le nom du compte (règle MC3)
     manque: str = ""               # ce qu'il manque avant de pouvoir publier (et chercher) ; vide = prêt
+
+    @property
+    def pseudo(self):
+        """Le pseudo Vinted qui doit être connecté dans son profil (règle MC3) ; vide = pas encore connu."""
+        return self.vinted or ("" if self.nom in COMPTES else self.nom)
 
     @property
     def taille(self):
@@ -49,5 +55,22 @@ COMPTES = {
 }
 
 
+INCONNU = "un compte « %s » dans les réglages (je ne le connais pas)"
+
+
+def separer(ref):
+    """« 4742 eden » → (« 4742 », « eden ») ; sans nom de compte à la fin → (ref, None). Règle MC1."""
+    mots = ref.split()
+    if mots and mots[-1].casefold() in config.TAILLE_COMPTE:
+        return " ".join(mots[:-1]), mots[-1].casefold()
+    return ref, None
+
+
+def cle(prefixe, compte, article):
+    """La clé d'une alerte sur un article. Le 1er compte garde l'ancienne forme ; les autres ajoutent leur nom."""
+    return "%s:%s%s" % (prefixe, article, "" if compte == next(iter(config.TAILLE_COMPTE)) else ":" + compte)
+
+
 def de(nom):
-    return COMPTES.get(nom) or Compte(nom, style.Style())
+    """Les réglages du compte. Un nom inconnu n'a le droit de rien : ni recherche, ni publication (règle MC2)."""
+    return COMPTES.get(nom) or Compte(nom, style.Style(), manque="" if nom in config.TAILLE_COMPTE else INCONNU % nom)

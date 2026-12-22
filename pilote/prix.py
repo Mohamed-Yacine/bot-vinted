@@ -73,31 +73,42 @@ def au_dessus_du_plancher(prix, plancher_):
 
 
 # --- les articles ---------------------------------------------------------
-def article(ref):
-    """Retrouve un article par son identifiant exact, ou par un morceau UNIQUE de son titre."""
+def article(ref, compte=None):
+    """Retrouve un article par son identifiant exact, ou par un morceau UNIQUE de son titre.
+
+    Règle MC1 : un article peut être sur deux comptes, avec un prix chacun. Sans `compte`, s'il y en a deux : None,
+    on ne devine jamais."""
+    if not ref.strip():
+        return None
     with base.connexion() as c:
-        a = c.execute("SELECT * FROM prix_articles WHERE id=?", (ref,)).fetchone()
-        if a:
-            return a
-        trouves = [r for r in c.execute("SELECT * FROM prix_articles").fetchall()
-                   if all(m in r["titre"].casefold() for m in ref.casefold().split())]
+        tous = [r for r in c.execute("SELECT * FROM prix_articles").fetchall() if compte is None or r["compte"] == compte]
+    trouves = [r for r in tous if r["id"] == ref] \
+        or [r for r in tous if all(m in r["titre"].casefold() for m in ref.casefold().split())]
     return trouves[0] if len(trouves) == 1 else None
+
+
+def _modifier(a, **valeurs):
+    """Écrit dans la ligne de CET article sur CE compte, et aucune autre."""
+    with base.connexion() as c:
+        c.execute("UPDATE prix_articles SET %s WHERE id=? AND compte=?" % ",".join(n + "=?" for n in valeurs),
+                  list(valeurs.values()) + [a["id"], a["compte"]])
+    return article(a["id"], a["compte"])
 
 
 def creer(ident, titre, compte=None):
     with base.connexion() as c:
         c.execute("INSERT OR IGNORE INTO prix_articles(id,titre,compte,cree_le) VALUES(?,?,?,?)",
-                  (ident, titre, compte, time.time()))
-    return article(ident)
+                  (ident, titre, compte or "", time.time()))
+    return article(ident, compte or "")
 
 
-def releve(ident, achat, taille, coupon=0, source="shein"):
+def releve(ident, achat, taille, coupon=0, source="shein", compte=None):
     """Relevé du prix sur la page du fournisseur, taille cliquée, coupon déduit.
 
     Recalcule le prix (sauf prix manuel) ; si l'annonce passe sous le nouveau plancher, on remonte et on le note."""
     if taille not in ("S", "M"):
         raise PrixInterdit("taille %s : la boutique ne vend que S et M" % taille)
-    a = article(ident)
+    a = article(ident, compte)
     if not a:
         raise PrixInterdit("article inconnu : %s" % ident)
     achat = int(achat)
@@ -111,58 +122,59 @@ def releve(ident, achat, taille, coupon=0, source="shein"):
             noter_jour("remontee", "%s : %s → %s (Shein a monté à %s)" % (
                 a["titre"][:40], boutique.euros(ancien), boutique.euros(prix), boutique.euros(achat)))
     prix = au_dessus_du_plancher(prix, nouveau_plancher)
-    with base.connexion() as c:
-        c.execute("UPDATE prix_articles SET achat=?,taille=?,coupon=?,releve_le=?,source=?,prix=?,plancher=?,"
-                  "premier_prix=COALESCE(premier_prix,?) WHERE id=?",
-                  (achat, taille, int(coupon), time.time(), source, prix, nouveau_plancher, prix, ident))
-    return article(ident)
+    return _modifier(a, achat=achat, taille=taille, coupon=int(coupon), releve_le=time.time(), source=source, prix=prix,
+                     plancher=nouveau_plancher, premier_prix=prix if a["premier_prix"] is None else a["premier_prix"])
 
 
-def fixer_a_la_main(ref, prix):
+def _introuvable(ref, compte):
+    if compte is None and any(article(ref, c) for c in config.TAILLE_COMPTE):
+        return "« %s » est sur plusieurs comptes : ajoute le nom du compte (%s)" % (ref, " ou ".join(config.TAILLE_COMPTE))
+    return "je ne trouve pas un seul article qui corresponde à « %s »%s" % (ref, " chez " + compte if compte else "")
+
+
+def fixer_a_la_main(ref, prix, compte=None):
     """« prix cargo vert 29,90 » : ce prix n'est plus jamais recalculé par la grille."""
-    a = article(ref)
+    a = article(ref, compte)
     if not a:
-        raise PrixInterdit("je ne trouve pas un seul article qui corresponde à « %s »" % ref)
+        raise PrixInterdit(_introuvable(ref, compte))
     if not a["plancher"]:                                 # règle PL2
         raise PrixInterdit("je ne connais pas encore le prix d'achat de cet article : "
                            "relève-le d'abord sur Shein, sinon je ne sais pas où est le plancher")
     if prix < a["plancher"]:
         raise PrixInterdit("%s est sous le plancher (%s)" % (boutique.euros(prix), boutique.euros(a["plancher"])))
-    with base.connexion() as c:
-        c.execute("UPDATE prix_articles SET prix=?,manuel=1 WHERE id=?", (prix, a["id"]))
-    return article(a["id"])
+    return _modifier(a, prix=prix, manuel=1)
 
 
-def achat_reel(ref, paye):
+def achat_reel(ref, paye, compte=None):
     """Prix réellement payé dans la commande (coupon compris) : corrige l'article et la marge de sa vente."""
-    a = article(ref)
+    a = article(ref, compte)
     if not a:
-        raise PrixInterdit("je ne trouve pas un seul article qui corresponde à « %s »" % ref)
+        raise PrixInterdit(_introuvable(ref, compte))
     nouveau_plancher = plancher(paye)
     prix_ = a["prix"]
     if prix_ is not None and prix_ < nouveau_plancher:    # règle PL3 : le prix suit le nouveau plancher
         prix_ = au_90_dessus(au_dessus_du_plancher(prix_, nouveau_plancher))
         noter_jour("remontee", "%s : %s → %s (payé %s en vrai)" % (
             a["titre"][:40], boutique.euros(a["prix"]), boutique.euros(prix_), boutique.euros(paye)))
-    with base.connexion() as c:
-        c.execute("UPDATE prix_articles SET achat=?,plancher=?,prix=? WHERE id=?",
-                  (paye, nouveau_plancher, prix_, a["id"]))
-        n = c.execute("UPDATE ventes SET cout=? WHERE annonce=?", (paye, a["id"])).rowcount
-    return article(a["id"]), n
+    a = _modifier(a, achat=paye, plancher=nouveau_plancher, prix=prix_)
+    with base.connexion() as c:                           # article noté sans compte (avant MC1) : toutes ses ventes
+        n = c.execute("UPDATE ventes SET cout=? WHERE annonce=? AND ? IN ('', compte)", (paye, a["id"], a["compte"])).rowcount
+    return a, n
 
 
-def marche(ident, prix_vinted):
+def marche(ident, prix_vinted, compte=None):
     """Médiane d'annonces NEUVES comparables. Information seulement : ne change JAMAIS le prix."""
     prix_vinted = [int(p) for p in prix_vinted if p]
     m = int(statistics.median(prix_vinted)) if prix_vinted else None
-    with base.connexion() as c:
-        c.execute("UPDATE prix_articles SET marche=?,marche_n=? WHERE id=?", (m, len(prix_vinted), ident))
+    a = article(ident, compte)
+    if a:
+        _modifier(a, marche=m, marche_n=len(prix_vinted))
     return m
 
 
-def ligne_carte(ident):
+def ligne_carte(ident, compte=None):
     """La ligne prix de la carte fiche. Lève PrixInterdit sans relevé de moins de 24 h."""
-    a = article(ident)
+    a = article(ident, compte)
     if not a or a["achat"] is None or not a["releve_le"]:
         raise PrixInterdit("pas de relevé du prix fournisseur : pas de carte")
     if time.time() - a["releve_le"] > config.RELEVE_MAX:
@@ -198,24 +210,23 @@ def baisses_a_faire(maintenant=None):
         if a["baisses"] < len(config.BAISSES["jours"]) and age >= config.BAISSES["jours"][a["baisses"]]:
             nouveau = prochaine_baisse(a["prix"], a["plancher"], a["baisses"])
             if nouveau:
-                a_faire.append({"id": a["id"], "avant": a["prix"], "apres": nouveau,
+                a_faire.append({"id": a["id"], "compte": a["compte"], "avant": a["prix"], "apres": nouveau,
                                 "heure": maintenant + random.randint(10 * 60, 10 * 3600)})
     return sorted(a_faire, key=lambda x: x["heure"])
 
 
-def baisse_verifiee(ident, prix_lu_sur_vinted, attendu):
+def baisse_verifiee(ident, prix_lu_sur_vinted, attendu, compte=None):
     """Enregistre une baisse SEULEMENT si le prix relu sur Vinted est bien le nouveau prix."""
     if prix_lu_sur_vinted != attendu:
         return False
-    a = article(ident)
+    a = article(ident, compte)
     if not a or not a["plancher"]:                         # plancher inconnu : aucune baisse
         return False
     if attendu < a["plancher"]:                           # règle PL5 : jamais enregistré sous le plancher
         noter_jour("refus", "%s : baisse à %s refusée, sous le plancher (%s)" % (
             a["titre"][:40], boutique.euros(attendu), boutique.euros(a["plancher"])))
         return False
-    with base.connexion() as c:
-        c.execute("UPDATE prix_articles SET prix=?,baisses=baisses+1 WHERE id=?", (attendu, ident))
+    _modifier(a, prix=attendu, baisses=a["baisses"] + 1)
     noter_jour("baisse", "%s : %s → %s" % (a["titre"][:40], boutique.euros(a["prix"]), boutique.euros(attendu)))
     return True
 
@@ -274,10 +285,10 @@ def texte_grille(g=None):
 def bilan(ventes):
     """Le bilan des dernières ventes, et une proposition de grille."""
     with base.connexion() as c:
-        infos = {r["id"]: r for r in c.execute("SELECT * FROM prix_articles").fetchall()}
+        infos = {(r["compte"], r["id"]): r for r in c.execute("SELECT * FROM prix_articles").fetchall()}
     marges, delais, tranches, cout_baisses = [], [], {"<25 €": 0, "25-40 €": 0, ">40 €": 0}, 0
     for v in ventes:
-        a = infos.get(v["annonce"])
+        a = infos.get((v["compte"] if "compte" in v.keys() else "", v["annonce"])) or infos.get(("", v["annonce"]))
         if v["cout"] is not None:
             marges.append(boutique.marge(v))
         if a and a["publie_le"]:

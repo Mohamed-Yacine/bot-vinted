@@ -1,5 +1,6 @@
 """Mémoire du pilote (SQLite) : membres, invitations, cartes, réglages, discussion."""
 import hashlib
+import re
 import secrets
 import sqlite3
 import time
@@ -45,16 +46,19 @@ CREATE TABLE IF NOT EXISTS ventes(
   point_depot TEXT, date_limite REAL, bordereau TEXT, colis_le REAL, envoye_le REAL,
   vendu_le REAL NOT NULL, essai INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS prix_articles(
-  id TEXT PRIMARY KEY, titre TEXT NOT NULL, compte TEXT, achat INTEGER, taille TEXT, coupon INTEGER NOT NULL DEFAULT 0,
+  id TEXT NOT NULL, titre TEXT NOT NULL, compte TEXT NOT NULL DEFAULT '', achat INTEGER, taille TEXT,
+  coupon INTEGER NOT NULL DEFAULT 0,
   releve_le REAL, source TEXT, prix INTEGER, premier_prix INTEGER, plancher INTEGER, manuel INTEGER NOT NULL DEFAULT 0,
   marche INTEGER, marche_n INTEGER, publie_le REAL, vendu_le REAL, masque INTEGER NOT NULL DEFAULT 0,
-  baisses INTEGER NOT NULL DEFAULT 0, favoris INTEGER NOT NULL DEFAULT 0, cree_le REAL NOT NULL);
+  baisses INTEGER NOT NULL DEFAULT 0, favoris INTEGER NOT NULL DEFAULT 0, cree_le REAL NOT NULL,
+  PRIMARY KEY(compte, id));
 CREATE TABLE IF NOT EXISTS cartes_copies(
   carte INTEGER NOT NULL, chat_id INTEGER NOT NULL, message_id INTEGER, legende INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY(carte, chat_id));
 CREATE TABLE IF NOT EXISTS fiches(
-  id TEXT PRIMARY KEY, compte TEXT NOT NULL, url TEXT, titre TEXT, type TEXT, taille TEXT, couleur TEXT, matiere TEXT,
-  description TEXT, mesures TEXT, dossier TEXT, statut TEXT NOT NULL, doute TEXT, carte INTEGER, cree_le REAL NOT NULL);
+  id TEXT NOT NULL, compte TEXT NOT NULL, url TEXT, titre TEXT, type TEXT, taille TEXT, couleur TEXT, matiere TEXT,
+  description TEXT, mesures TEXT, dossier TEXT, statut TEXT NOT NULL, doute TEXT, carte INTEGER, cree_le REAL NOT NULL,
+  PRIMARY KEY(compte, id));
 CREATE TABLE IF NOT EXISTS shein_vus(
   compte TEXT NOT NULL, produit TEXT NOT NULL, photo TEXT NOT NULL, le REAL NOT NULL, PRIMARY KEY(compte, produit));
 CREATE TABLE IF NOT EXISTS shein_ruptures(
@@ -67,6 +71,31 @@ CREATE TABLE IF NOT EXISTS publications(
 CREATE TABLE IF NOT EXISTS stock(
   compte TEXT NOT NULL, article TEXT NOT NULL, pieces INTEGER NOT NULL, PRIMARY KEY(compte, article));
 """
+PAR_COMPTE = ("fiches", "prix_articles")      # règle MC1 : le même article peut être sur deux comptes, une ligne chacun
+
+
+def _cle_par_compte(c, table):
+    return "compte" in [l["name"] for l in c.execute("PRAGMA table_info(%s)" % table) if l["pk"]]
+
+
+def _ranger_par_compte(c):
+    """Règle MC1 (22/12/2026) : une base d'avant (une ligne par article) passe à une ligne par compte et article.
+    Tout ou rien, une seule fois, même si deux programmes démarrent ensemble."""
+    if all(_cle_par_compte(c, t) for t in PAR_COMPTE):
+        return
+    with c:
+        c.execute("BEGIN IMMEDIATE")
+        for table in PAR_COMPTE:
+            if _cle_par_compte(c, table):              # un autre programme vient de le faire
+                continue
+            if table == "prix_articles":
+                c.execute("UPDATE prix_articles SET compte=COALESCE((SELECT f.compte FROM fiches f WHERE f.id=prix_articles.id), '') "
+                          "WHERE compte IS NULL")
+            colonnes = ",".join(l["name"] for l in c.execute("PRAGMA table_info(%s)" % table))
+            c.execute("ALTER TABLE %s RENAME TO %s_avant" % (table, table))
+            c.execute(re.search(r"CREATE TABLE IF NOT EXISTS %s\(.*?\);" % table, SCHEMA, re.S).group(0))
+            c.execute("INSERT INTO %s(%s) SELECT %s FROM %s_avant" % (table, colonnes, colonnes, table))
+            c.execute("DROP TABLE %s_avant" % table)
 
 
 @contextmanager
@@ -77,6 +106,7 @@ def connexion(reserver=False):
     c.row_factory = sqlite3.Row
     try:
         c.executescript(SCHEMA)
+        _ranger_par_compte(c)
         with c:
             if reserver:
                 c.execute("BEGIN IMMEDIATE")
