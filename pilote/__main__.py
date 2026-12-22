@@ -11,8 +11,9 @@ from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from zoneinfo import ZoneInfo
 
-from . import aiguillage, alertes, base, boutique, carte_envoi, cartes, chaine, claude, comptes, config, correcteur, gardien, prix, \
-    publication, publieur, stock, verifications
+from . import alertes, base, boutique, carte_envoi, cartes, chaine, claude, commandes, config, correcteur, prix, \
+    publication, publieur, verifications
+from .commandes import cherche
 from .envoi import definitif, envoyer
 from .telegram import ErreurTelegram, Telegram
 
@@ -113,42 +114,7 @@ class Pilote:
         if not texte:
             self.dire(chat["id"], "Je ne sais lire que le texte pour l'instant (pas les photos ni les vocaux).")
             return
-        commande = aiguillage.commande(texte)
-        if mots[0] == "/start":
-            commande = "aide"
-        if commande:
-            return self._commande(commande, moi["nom"], chat["id"])
-        if aiguillage.est_ok(texte) and verifications.Etat().en_attente():
-            return self._ok_verification(moi["nom"], chat["id"])
-        if aiguillage.est_compte_ok(texte):
-            return self._compte_ok(moi["nom"], chat["id"])
-        vu = aiguillage.ordre_en_ligne(texte)
-        if vu:
-            return self.dire(chat["id"], self._ordre_en_ligne(vu[0], vu[1], moi["nom"]))
-        interrupteur = aiguillage.ordre_publication(texte)
-        if interrupteur:
-            return self.dire(chat["id"], self._ordre_publication(interrupteur, moi["nom"]))
-        if moi["correction"]:
-            numero = moi["correction"]
-            cartes.finir_correction(moi["nom"])
-            if texte.casefold() == "annule":
-                self._remettre(numero)
-                return self.dire(chat["id"], "Correction annulée, la carte n°%d est de nouveau en attente." % numero)
-            self.dire(chat["id"], "✏️ Bien noté, je prépare la nouvelle version…")
-            return self._lancer(chat["id"], self._corriger, numero, texte, moi["nom"], chat["id"])
-        pieces = aiguillage.ordre_stock(texte)
-        if pieces:
-            return self.dire(chat["id"], self._ordre_stock(*pieces))
-        voulue = aiguillage.ordre_annonce(texte)
-        if voulue:
-            return self.dire(chat["id"], self._ordre_annonce(voulue))
-        ordre = aiguillage.ordre_prix(texte)
-        if ordre:
-            return self.dire(chat["id"], self._ordre_prix(*ordre))
-        recherche = aiguillage.ordre_cherche(texte, config.TAILLE_COMPTE)
-        if recherche:
-            return self._en_parallele(self._chercher, chat["id"], *recherche)
-        self._lancer(chat["id"], self._claude, moi["nom"], chat["id"], texte)
+        commandes.registre().traiter(commandes.Message(texte, moi["nom"], chat["id"], moi, self))
 
     def _bienvenue(self, nom, chat_id, auteur):
         p = config.MEMBRES[nom]["prenom"]
@@ -159,64 +125,13 @@ class Pilote:
             compte = "@" + auteur["username"] if auteur.get("username") else auteur.get("first_name", "sans nom")
             self.dire(chef["chat_id"], "👤 %s vient de se brancher avec le compte Telegram : %s" % (p, compte))
 
-    # --- commandes --------------------------------------------------------
-    def _commande(self, commande, nom, chat_id):
-        if commande in aiguillage.COMMANDES_ADMIN and nom != config.ADMIN:
-            return self.dire(chat_id, "Cette commande est réservée à Yacine.")
-        self.dire(chat_id, getattr(self, "_cmd_" + commande)(nom))
+    # --- commandes : une classe par commande, dans pilote/commandes/ ------
+    def _commande(self, mot, nom, chat_id):
+        """Exécute une commande par son mot-clé. Le pilote ne connaît aucune commande : le registre les trouve."""
+        return commandes.registre().traiter(commandes.Message(mot, nom, chat_id, base.membre(nom), self))
 
-    def _cmd_aide(self, nom):
-        liste = dict(aiguillage.COMMANDES)
-        if nom == config.ADMIN:
-            liste.update(aiguillage.COMMANDES_ADMIN)
-        return ("Tape un de ces mots, tout seul :\n" + "\n".join("• %s : %s" % x for x in liste.items())
-                + "\n\nPour tout le reste, écris-moi une phrase : c'est Claude qui te répond.")
-
-    def _cmd_statut(self, nom):
-        return "📊 Statut\n" + etat()
-
-    def _cmd_ventes(self, nom):
-        return boutique.resume_ventes()
-
-    def _cmd_tus(self, nom):
-        lignes = alertes.tus()
-        if not lignes:
-            return "🔇 Rien n'a été tu ces dernières 24 h."
-        return "🔇 Gardé pour moi (24 h) :\n" + "\n".join("• %s : %s (%s)" % (
-            boutique.jour(l["le"], "%H:%M"), l["texte"].replace("\n", " ")[:120], l["raison"]) for l in lignes)
-
-    def _cmd_prix(self, nom):
-        return prix.texte_grille()
-
-    def _cmd_stock(self, nom):
-        return stock.liste()
-
-    def _cmd_publication(self, nom):
-        return publication.resume()
-
-    def _ordre_publication(self, sens, nom):
-        """Règle P1 : seul Yacine ouvre ; tout le monde peut couper."""
-        if sens == "off":
-            publication.couper()
-            return "🔴 Publication coupée. Rien ne part sur Vinted."
-        if nom != config.ADMIN:
-            return "Ouvrir la publication est réservé à Yacine."
-        try:
-            publication.ouvrir()
-        except publication.PasEncorePossible as e:
-            return "🔴 Pas possible pour l'instant : %s, ce n'est pas encore construit. Rien n'est parti." % e
-        return "🟢 Publication ouverte. « publication off » coupe tout."
-
-    def _ordre_en_ligne(self, en_ligne, ref, nom):
-        """Après un clic au résultat incertain : Yacine a regardé le dressing."""
-        if nom != config.ADMIN:
-            return "Cette réponse est réservée à Yacine."
-        try:
-            f = publieur.trancher(ref, en_ligne)
-        except ValueError as e:
-            return "❌ Rien changé : %s." % e
-        return ("🟢 Noté, « %s » est en ligne." if en_ligne else "👍 Noté, « %s » n'est pas partie. Je la reproposerai demain.") % f["titre"] \
-            + (" Écris « compte ok » pour que je reprenne." if not boutique.compte_autorise(f["compte"]) else "")
+    def _chercher(self, chat_id, mots, compte):
+        return cherche.lancer(self, chat_id, mots, compte)
 
     def publier(self):
         """Une fois par minute : si une annonce peut partir, elle part à côté, sans bloquer les messages.
@@ -251,138 +166,11 @@ class Pilote:
         finally:
             self._publie = False
 
-    def _compte_ok(self, nom, chat_id):
-        """Règle P6 : seul Yacine débloque, et le bot relit la page de vente avant de reprendre."""
-        if nom != config.ADMIN:
-            return self.dire(chat_id, "Seul Yacine peut débloquer un compte Vinted.")
-        arretes = [c["nom"] for c in boutique.comptes() if c["arrete"]]
-        if not arretes:
-            return self.dire(chat_id, "👍 Aucun compte Vinted n'est arrêté.")
-        for compte in arretes:
-            if publication.a_trancher(compte):
-                return self.dire(chat_id, "✋ Avant ça : " + publieur._doute(publication.a_trancher(compte)[0]) + ".")
-        self.dire(chat_id, "👀 Je relis la page Vinted…")
-        self._lancer(chat_id, self._reprendre_comptes, chat_id, arretes)
-
-    def _reprendre_comptes(self, chat_id, noms):
-        for nom in noms:
-            try:
-                reprise = gardien.Gardien(nom).reprendre()
-            except Exception as e:
-                journal.warning("compte %s non relu : %s %s", nom, type(e).__name__, e)
-                self.dire(chat_id, "⚠️ %s : je n'ai pas réussi à ouvrir la page (%s). Il reste arrêté, réessaie « compte ok »." % (
-                    nom, type(e).__name__))
-                continue
-            self.dire(chat_id, "✅ %s est débloqué, le bot reprend." % nom if reprise else
-                      "❌ %s : je le vois encore bloqué. Il reste arrêté. Regarde l'écran, puis réécris « compte ok »." % nom)
-
-    def _ordre_stock(self, ref, pieces):
-        try:
-            f = stock.trouver(ref)
-            stock.fixer(f["compte"], f["id"], pieces)
-        except ValueError as e:
-            return "❌ Rien changé : %s. Tape « stock » pour voir la liste." % e
-        return "📦 C'est noté.\n" + stock.ligne(f)
-
-    def _ordre_annonce(self, ref):
-        """La carte avec les 10 champs Vinted. Marche aussi quand la publication est coupée : rien ne part."""
-        try:
-            f = stock.trouver(ref)
-            n = carte_envoi.proposer(f["compte"], f["id"])
-        except ValueError as e:
-            return "❌ Pas de carte : %s." % e
-        statut = cartes.lire(n)["statut"]
-        return "✅ Tu l'as déjà validée (carte n°%d)." % n if statut == "valide" else \
-            "🚀 L'annonce est sur la carte n°%d." % n
-
-    def _ordre_prix(self, genre, ref, montant):
-        """« prix <article> <montant> » (prix fixé à la main) ou « achat <article> <montant> » (prix payé)."""
-        c = prix.lire_montant(montant)
-        if not c or c <= 0:
-            return "Je n'ai pas compris le montant « %s »." % montant
-        try:
-            if genre == "prix":
-                a = prix.fixer_a_la_main(ref, c)
-                return "✅ %s : prix fixé à %s. La grille ne le recalculera plus." % (a["titre"], boutique.euros(c))
-            a, n = prix.achat_reel(ref, c)
-            return "✅ %s : prix d'achat corrigé à %s, plancher %s%s." % (
-                a["titre"], boutique.euros(c), boutique.euros(a["plancher"]),
-                " (marge de %d vente corrigée)" % n if n else "")
-        except prix.PrixInterdit as e:
-            return "❌ " + str(e)
-
-    def _chercher(self, chat_id, mots, compte):
-        """Recherche Shein et chaîne des fiches, en fond. Rien n'est publié sur Vinted."""
-        def repondre(texte, photo=None):
-            envoyer(self.tg, chat_id, texte, "reponse", photo=photo)
-        reglages = comptes.de(compte)
-        if reglages.manque and not reglages.recherche_ouverte:    # règle ED6
-            return repondre("⏳ Le compte %s n'est pas encore prêt, je ne cherche rien. Il manque : %s."
-                            % (compte, reglages.manque))
-        if not mots:
-            mots = reglages.mots_suivants()
-            repondre("🔎 Je cherche « %s »." % mots)
-        try:
-            chaine.chercher(mots, compte, repondre)
-        except Exception as e:
-            journal.exception("recherche Shein")
-            repondre("❌ La recherche s'est arrêtée : %s" % type(e).__name__)
-
     def reprendre_shein(self):
         r = chaine.a_reprendre()
         chef = base.membre(config.ADMIN)
         if r and chef:
             self._en_parallele(self._chercher, chef["chat_id"], r["mots"], r["compte"])
-
-    def _ok_verification(self, nom, chat_id):
-        """« ok » pendant une vérification Shein : seul Yacine débloque (V4), et le bot relit la page avant (V2)."""
-        if nom != config.ADMIN:
-            return self.dire(chat_id, "Seul Yacine peut débloquer une vérification Shein.")
-        depuis = time.time()
-        if not verifications.Etat().demander_reprise(depuis):
-            return self.dire(chat_id, "Il n'y a plus de vérification en attente.")
-        self._lancer(chat_id, self._suivre_reprise, chat_id, depuis)
-
-    def _suivre_reprise(self, chat_id, depuis):
-        """Attend que la recherche ait relu la page, puis répond à Yacine ce qu'elle a vu."""
-        etat, fin = verifications.Etat(), time.time() + config.VERIF_REPONSE_ATTENTE
-        reponse = etat.reponse(depuis)
-        while reponse is None and time.time() < fin:
-            time.sleep(0.5)
-            reponse = etat.reponse(depuis)
-        self.dire(chat_id, {
-            "reprise": "👍 Merci ! C'est passé, je reprends la recherche Shein.",
-            "toujours_la": "👀 Je la vois encore à l'écran. Repasse-la, puis réécris « ok ».",
-        }.get(reponse, "⏳ Noté, je relis la page dans quelques secondes."))
-
-    def _cmd_pause(self, nom):
-        base.ecrire("pause", "oui")
-        return "⏸️ En pause. Les nouvelles cartes attendront, et rien n'est publié sur Vinted. Tape « reprends » pour relancer."
-
-    def _cmd_reprends(self, nom):
-        base.ecrire("pause", "non")
-        return "▶️ C'est reparti."
-
-    def _cmd_invite(self, nom):
-        robot = base.lire("robot")
-        if not robot:
-            return "Je ne connais pas encore mon nom Telegram, réessaie dans une minute."
-        code = base.inviter("adnene", 24 * 60)
-        return ("👤 Transfère ce lien à Adnene, et à personne d'autre. Il doit l'ouvrir et appuyer sur Démarrer.\n"
-                "Valable 24 h, une seule fois :\nhttps://t.me/%s?start=%s" % (robot, code))
-
-    def _cmd_tableau(self, nom):
-        def n(*s):
-            return len(cartes.par_statut(*s))
-        adresse = adresse_tableau()
-        texte = ("✅ Ton tableau de bord est prêt. Touche ce lien :\n%s\n\n(Si la page ne s'ouvre pas, allume Tailscale sur cet appareil.)\n\n" % adresse if adresse else
-                 "Le tableau de bord n'est pas joignable : Tailscale ne répond pas.\n\n")
-        texte += ("🗂️ Cartes\n⏳ En attente : %d\n✅ Validées : %d\n✏️ Corrigées : %d\n❌ Refusées : %d"
-                 % (n("a_envoyer", "en_attente", "en_correction"), n("valide"), n("corrige"), n("refuse")))
-        attente = cartes.par_statut("en_attente", "en_correction")[-8:]
-        for v in attente:
-            texte += "\n• n°%d %s → %s" % (v["id"], config.TYPES[v["type"]][0], config.MEMBRES[v["pour"]]["prenom"])
-        return texte
 
     # --- Claude -----------------------------------------------------------
     def _claude(self, nom, chat_id, texte):
@@ -398,7 +186,7 @@ class Pilote:
         journal.info("Claude a classé un message de %s : %s / %s", nom, r["nature"], r["action"])
         reponse = r["reponse"]
         if r["action"] in ("pause", "reprends"):
-            reponse = getattr(self, "_cmd_" + r["action"])(nom)
+            reponse = commandes.registre().par_mot(r["action"]).texte(commandes.Message(texte, nom, chat_id, None, self))
         self.dire(chat_id, reponse)
         base.noter(chat_id, config.MEMBRES[nom]["prenom"], texte)
         base.noter(chat_id, "Assistant", reponse)
@@ -702,7 +490,7 @@ def main():
     robot = tg.appel("getMe")
     base.ecrire("robot", robot["username"])
     tg.appel("deleteWebhook")
-    tg.appel("setMyCommands", commands=[{"command": k, "description": v} for k, v in aiguillage.COMMANDES.items()])
+    tg.appel("setMyCommands", commands=[{"command": k, "description": v} for k, v in commandes.registre().liste_aide(admin=False).items()])
     pilote = Pilote(tg)
     pilote.reparer()
     journal.info("pilote prêt : @%s", robot["username"])

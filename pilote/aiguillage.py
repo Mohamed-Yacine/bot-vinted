@@ -1,105 +1,52 @@
-"""Décide si un message est une commande (un mot EXACT, seul) ou une phrase pour Claude."""
-import re
-import unicodedata
+"""Comprendre un message : chaque règle vit dans la commande qui s'en sert (pilote/commandes/, bloc A du 22/12/2026).
 
-COMMANDES = {
-    "statut": "l'état du serveur et du bot",
-    "ventes": "les ventes",
-    "pause": "ne plus envoyer de cartes",
-    "reprends": "recommencer à envoyer les cartes",
-    "tableau": "le lien du tableau de bord et les cartes",
-    "tus": "ce que le bot a gardé pour lui",
-    "prix": "la grille des prix actuelle",
-    "stock": "le stock de chaque article",
-    "publication": "si la publication sur Vinted est ouverte ou coupée",
-    "aide": "cette liste",
-}
-COMMANDES_ADMIN = {"invite": "créer le lien d'invitation d'Adnene"}
+Ce fichier ne garde que les anciennes portes d'entrée, pour ne rien casser de ce qui les appelait.
+Une nouvelle commande ne s'ajoute PAS ici : elle s'ajoute dans pilote/commandes/.
+"""
+from .commandes import registre
+from .commandes import annonce, cherche, compte_ok, en_ligne, prix_ordre, publication, stock, verification_ok
 
 
 def commande(texte):
-    """Renvoie la commande si le message ENTIER est ce mot (majuscules et / du menu acceptés), sinon None."""
-    mot = unicodedata.normalize("NFC", texte).strip().casefold()
-    if mot.startswith("/"):
-        mot = mot[1:]
-    return mot if mot in COMMANDES or mot in COMMANDES_ADMIN else None
+    """Le nom de la commande si le message ENTIER est son mot-clé, sinon None."""
+    return registre().mot_cle(texte)
 
 
 def ordre_prix(texte):
-    """« prix cargo vert 29,90 » → ('prix', 'cargo vert', '29,90') ; « achat cargo vert 6,90 » → ('achat', ...).
-
-    Renvoie None si le message n'a pas exactement cette forme (mot-clé, article, montant à la fin)."""
-    mots = unicodedata.normalize("NFC", texte).strip().split()
-    if len(mots) < 3 or mots[0].casefold() not in ("prix", "achat"):
-        return None
-    montant = mots[-1]
-    if mots[-1] in ("€", "euros") and len(mots) >= 4:
-        montant, mots = mots[-2], mots[:-1]
-    if not any(ch.isdigit() for ch in montant):
-        return None
-    return mots[0].casefold(), " ".join(mots[1:-1]), montant
-
-
-def ordre_publication(texte):
-    """« publication on » / « publication off », seuls dans le message (règle P1)."""
-    if texte.casefold().split() == ["publication", "on"]:
-        return "on"                                            # ouvrir : exactement ces deux mots
-    mots = re.sub(r"[^\w\s]", " ", texte.casefold()).split()   # couper : sans chipoter sur la ponctuation
-    couper = {"publication off", "publication stop", "stop publication", "coupe publication", "coupe la publication"}
-    court = len(mots) <= 5 and "publication" in mots and ("off" in mots or "stop" in mots)
-    return "off" if (court or " ".join(mots) in couper) and "?" not in texte else None
+    return prix_ordre.lire(texte)
 
 
 def ordre_stock(texte):
-    """« stock <article> <nombre> » → (article, nombre) (règle P2)."""
-    mots = unicodedata.normalize("NFC", texte).split()
-    if len(mots) < 3 or mots[0].casefold() != "stock" or not re.fullmatch(r"[0-9]+", mots[-1]):
-        return None
-    return " ".join(mots[1:-1]), int(mots[-1])
+    return stock.lire(texte)
 
 
-def ordre_en_ligne(texte):
-    """« en ligne 1475 » → (True, '1475') ; « pas en ligne 1475 » → (False, '1475')."""
-    m = re.fullmatch(r"\s*(pas\s+)?en\s+ligne\s+([0-9]+)\s*", texte, re.I)
-    return (not m.group(1), m.group(2)) if m else None
-
-
-def est_compte_ok(texte):
-    """« compte ok », seul : Yacine a débloqué un compte Vinted (règle P6)."""
-    return texte.casefold().split() == ["compte", "ok"]
+def ordre_publication(texte):
+    return publication.lire(texte)
 
 
 def ordre_annonce(texte):
-    """« annonce 1475 » → '1475' : demande la carte à valider avant Vinted (règle P9)."""
-    m = re.fullmatch(r"\s*annonce\s+([0-9]+)\s*", texte, re.I)
-    return m.group(1) if m else None
+    r = annonce.lire(texte)
+    return r[0] if r else None
 
 
-LIEN_SHEIN = re.compile(r"^https?://\S*shein\.com/\S*-p-\d+\.html\S*$", re.I)
+def ordre_en_ligne(texte):
+    return en_ligne.lire(texte)
 
 
 def ordre_cherche(texte, comptes):
-    """« cherche [mots ou lien] [compte] » → (mots, compte) ; un lien Shein, seul ou suivi d'un compte, aussi (règle ED4).
-    Sans nom de compte : le premier. « Eden » et « eden », c'est pareil."""
-    t = unicodedata.normalize("NFC", texte).strip()
-    defaut = next(iter(comptes), None)
-    mots = t.split()
-    demande = bool(mots) and mots[0].casefold() == "cherche"
-    if demande:
-        mots = mots[1:]
-    compte = defaut
-    if mots and mots[-1].casefold() in comptes:
-        compte = mots.pop().casefold()
-    if demande or (len(mots) == 1 and LIEN_SHEIN.match(mots[0])):
-        return " ".join(mots), compte          # rien = les mots du compte, choisis au moment de chercher (S3)
-    return None
-
-
-MOTS_OK = {"ok", "okay", "fait", "c est fait", "c est passe", "c est bon", "passe", "c bon"}
+    return cherche.lire(texte, comptes)
 
 
 def est_ok(texte):
-    """« ok », « fait », « c'est passé »… seul dans le message (pour dire qu'une vérification Shein est passée)."""
-    t = unicodedata.normalize("NFKD", texte).encode("ascii", "ignore").decode().casefold()
-    t = re.sub(r"[^a-z ]", " ", t)
-    return " ".join(t.split()) in MOTS_OK
+    return verification_ok.est_ok(texte)
+
+
+def est_compte_ok(texte):
+    return compte_ok.est_compte_ok(texte)
+
+
+def __getattr__(nom):
+    """COMMANDES et COMMANDES_ADMIN : construites à partir des commandes elles-mêmes."""
+    if nom in ("COMMANDES", "COMMANDES_ADMIN"):
+        return registre().liste_aide(admin=nom.endswith("ADMIN"))
+    raise AttributeError(nom)
