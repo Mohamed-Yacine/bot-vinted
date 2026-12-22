@@ -22,12 +22,12 @@ class TestListe(unittest.TestCase):
         # Modifié le 21/12/2026 (règle DS3 de Yacine) : le polyester est décrit par ses qualités, le champ Vinted dit Polyester.
         d = redaction.rediger({"taille": "M", "texte": "..."}, demander=lambda *a, **k: dict(FICHE))["description"]
         lignes = d.splitlines()
-        self.assertTrue(lignes[0].startswith("Un cargo parachute"))
-        for attendu in ("• Type : Pantalon cargo parachute", "• Matière : fluide, légère, solide et qui sèche vite", "• Couleur : vert kaki",
+        self.assertTrue(lignes[0].startswith("• Type"))                     # AC2 (Yacine, 22/12/2026) : que les puces
+        for attendu in ("• Type : Pantalon cargo parachute", "• Matière : 100 % polyester, fluide, légère, solide et qui sèche vite", "• Couleur : vert kaki",
                         "• Style : streetwear, Y2K", "• État : très bon état",
                         "• Taille : M / 38"):
             self.assertIn(attendu, lignes)
-        self.assertIn("✨ Tendance et facile à porter · Idée cadeau", lignes)
+        self.assertNotIn("✨", d)
         self.assertEqual(redaction.phrases_interdites(d), [])
 
     def test_la_matiere_est_toujours_la_vraie(self):

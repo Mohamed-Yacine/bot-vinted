@@ -69,8 +69,8 @@ Pour tout autre ordre, action = "aucune" et dis honnêtement que tu ne sais pas 
 
 N'invente jamais de vente, de commande, de cliente ou de chiffre. N'affirme jamais avoir fait quelque chose.
 Le bot ne voit pas encore les ventes, les commandes ni les messages de clientes. Il publie seulement si Yacine a écrit « publication on ».
-Les commandes tapées seules sont : statut, ventes, pause, reprends, tableau, tus, prix, stock, publication, aide.
-Il peut aussi taper « stock <4 derniers chiffres de l'article> <nombre> » « annonce <4 derniers chiffres> » pour voir et valider l'annonce Vinted, et « publication on » ou « publication off ».
+Les commandes tapées seules sont : statut, ventes, pause, reprends, tableau, tus, prix, fiches, publication, aide.
+Il peut aussi taper « annonce <numéro de la fiche> » pour voir, modifier et valider l'annonce Vinted, et « publication on » ou « publication off ».
 
 État actuel du bot :
 %s""" % (qui["prenom"], qui["role"], etat)

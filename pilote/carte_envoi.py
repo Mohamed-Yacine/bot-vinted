@@ -12,12 +12,16 @@ from dataclasses import replace
 from pathlib import Path
 
 from . import annonce, base, boutique, cartes, champs, prix, stock, vinted
+from . import comptes as comptes_, config
 
 FIN = "— fin de l'annonce —"
 # (ce que Yacine lit, le champ de Annonce). La description vient après, sur plusieurs lignes.
 LIGNES = [("Titre", "titre"), ("Catégorie", "categorie"), ("Marque", "marque"), ("Taille", "taille"), ("État", "etat"),
           ("Couleur", "couleur"), ("Matériau", "materiau"), ("Prix", "prix"), ("Colis", "colis")]
 EN_COURS = ("a_envoyer", "en_attente", "en_correction")
+
+
+PHOTOS = re.compile(r"\b(photos?|images?)\b", re.I)
 
 
 class PasPrete(ValueError):
@@ -34,20 +38,30 @@ def _montrer(a, champ):
     return {"categorie": lambda: v[-1], "prix": lambda: v + " €"}.get(champ, lambda: v or champs.AUCUN)()
 
 
-def texte(a, fiche, refus=()):
-    lignes = ["⚠️ Pas changé : " + r for r in refus] + ([""] if refus else [])
+def texte(a, fiche, notes=()):
+    p, montant = prix.article(fiche["id"], fiche["compte"]), vinted.centimes(a.prix)
+    lignes = [comptes_.etiquette(fiche), "💶 PRIX SUR VINTED : %s €" % a.prix,                       # règle AC3
+              "Achat %s · Plancher %s · Marge %s" % tuple(boutique.euros(x) for x in (p["achat"], p["plancher"], montant - p["achat"])),
+              "Pour le changer : ✏️ puis « prix 35 »"] + list(notes) + [""]
     lignes += ["%s : %s" % (nom, _montrer(a, champ)) for nom, champ in LIGNES]
-    p, n = prix.article(fiche["id"], fiche["compte"]), stock.combien(fiche["compte"], fiche["id"])
-    infos = "💶 Achat %s · Plancher %s\n📦 %d en stock%s\n📸 %d photo(s)" % (
-        boutique.euros(p["achat"]), boutique.euros(p["plancher"]), n,
-        "" if n else " : elle ne partira pas tant que tu n'as pas la pièce (« stock %s 1 »)" % stock.reference(fiche), len(a.photos))
+    infos = ""
+    if config.STOCK_EXIGE:
+        n = stock.combien(fiche["compte"], fiche["id"])
+        infos += "📦 %d en stock%s\n" % (n, "" if n else " : elle ne partira pas tant que tu n'as pas la pièce (« stock %s 1 »)"
+                                         % stock.reference(fiche))
+    infos += "📸 %d photo(s)" % len(a.photos)
     return "\n".join(lignes) + "\n\nDescription :\n" + a.description + "\n" + FIN + "\n" + infos
 
 
 def appliquer(carte):
-    """Juste après le ✅ : le prix de la carte devient celui de l'article."""
+    """Juste après le ✅ : le prix de la carte devient celui de l'article, et ses textes ceux de la fiche (règle F3)."""
     f = _fiche_de(carte)
-    validee(f["compte"], f["id"])
+    a = validee(f["compte"], f["id"])
+    if a:
+        couleur = f["couleur"] if annonce.couleur_vinted(f["couleur"]) == a.couleur else a.couleur
+        with base.connexion() as c:                       # jamais la matière : la vraie composition ne change pas
+            c.execute("UPDATE fiches SET titre=?,description=?,couleur=? WHERE id=? AND compte=?",
+                      (a.titre, a.description, couleur, f["id"], f["compte"]))
 
 
 def lire(texte_):
@@ -60,6 +74,14 @@ def lire(texte_):
         l = re.search(r"^%s :[ \t]*(.*)$" % nom, m.group(1), re.M)
         lues[champ] = l.group(1).strip() if l else ""          # ligne effacée par une correction = champ vidé
     return lues
+
+
+def _corps(texte_):
+    """Seulement l'annonce, sans l'en-tête ni les infos : Claude ne corrige que ce qui partira."""
+    m = re.search(r"^Titre :.*^" + re.escape(FIN), texte_, re.S | re.M)
+    if not m:
+        raise Illisible("la carte n'est plus lisible")
+    return m.group(0)
 
 
 def _annonce(texte_, photos):
@@ -110,13 +132,14 @@ def _empreinte(photos):
 
 
 # --- les trois actions ----------------------------------------------------------------------
-def proposer(compte, article):
-    """Crée la carte (ou renvoie celle qui attend déjà, ou celle déjà validée et toujours bonne)."""
+def proposer(compte, article, rouvrir=False):
+    """Crée la carte (ou renvoie celle qui attend déjà, ou celle déjà validée et toujours bonne).
+    `rouvrir` : une carte validée repart en contrôle, avec les modifications déjà faites ; l'ancien ✅ ne compte plus."""
     carte, f = actuelle(compte, article), _fiche(compte, article)
     if deja_partie(compte, article):
         raise PasPrete("je ne sais pas encore si elle est en ligne" if f and f["statut"] == "a_verifier"
                        else "l'annonce est déjà en ligne")
-    if carte and (carte["statut"] in EN_COURS or validee(compte, article)):
+    if carte and (carte["statut"] in EN_COURS or (not rouvrir and validee(compte, article))):
         return carte["id"]
     if not f or f["statut"] != "prete":
         raise PasPrete("la fiche n'est pas prête : elle a encore un doute, ou elle a été refusée")
@@ -141,8 +164,8 @@ def corriger(carte, phrase, corriger_texte):
     """✏️ : Claude applique la phrase au texte, puis CHAQUE champ changé est vérifié. Renvoie la nouvelle carte."""
     f = _fiche_de(carte)
     photos = vinted.photos_de(f)
-    a, avant, apres = _annonce(carte["texte"], photos), lire(carte["texte"]), lire(corriger_texte(carte["texte"], phrase))
-    regles, refus = champs.Regles(f), []
+    a, avant, apres = _annonce(carte["texte"], photos), lire(carte["texte"]), lire(corriger_texte(_corps(carte["texte"]), phrase))
+    regles, notes, depart = champs.Regles(f), [], a
     for nom, champ in LIGNES + [("Description", "description")]:
         if apres[champ] == avant[champ]:
             continue
@@ -150,9 +173,30 @@ def corriger(carte, phrase, corriger_texte):
             if not apres[champ] and champ != "materiau":       # seul le matériau est facultatif chez Vinted
                 raise champs.Refus("ce champ est obligatoire")
             a = replace(a, **{champ: regles.verifier(champ, apres[champ])})
+            if getattr(a, champ) != getattr(depart, champ):
+                notes.append("✏️ Changé : %s%s" % (nom.lower(), "" if champ == "description" else " %s → %s" % (
+                    _montrer(depart, champ), _montrer(a, champ))))
         except champs.Refus as e:
-            refus.append("%s, %s" % (nom.lower(), e))
-    return texte(replace(a, description=_accorder(a)), f, refus)
+            notes.append("⚠️ Pas changé : %s, %s" % (nom.lower(), e))
+    if not notes and not PHOTOS.search(phrase):
+        notes.append("🤷 Rien n'a changé : dis-moi le champ et la valeur, par exemple « couleur beige » ou « prix 35 ».")
+    a = replace(a, description=_accorder(a))
+    if a.couleur != depart.couleur:
+        a, oublis = _suivre_la_couleur(a, depart.couleur)
+        notes += oublis
+    if PHOTOS.search(phrase):
+        notes.append("📸 Pas changé : les photos ne se modifient pas depuis cette carte. Ta remarque est gardée.")
+    return texte(a, f, notes)
+
+
+def _suivre_la_couleur(a, ancienne):
+    """La ligne « • Couleur » suit le champ ; le reste du texte n'est jamais réécrit en douce, mais signalé."""
+    mot = annonce._simple(ancienne)
+    lignes = ["• Couleur : " + a.couleur.lower() if l.startswith("• Couleur : ") and mot in annonce._simple(l) else l
+              for l in a.description.split("\n")]
+    a = replace(a, description="\n".join(lignes))
+    return a, ["⚠️ %s dit encore « %s »" % (nom, ancienne.lower()) for nom, t in (("Le titre", a.titre), ("La description", a.description))
+               if annonce._a(mot, annonce._simple(t))]
 
 
 def _accorder(a):

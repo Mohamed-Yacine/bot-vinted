@@ -69,11 +69,12 @@ class _Base(unittest.TestCase):
 
 
 class TestP9Carte(_Base):
+    @mock.patch.object(config, "STOCK_EXIGE", True)  # règle P2 en sommeil depuis le 22/12/2026 (Yacine) : testée allumée
     def test_les_dix_champs(self):
         carte_envoi.proposer(COMPTE, ID)
         t = self.texte()
         for ligne in ("Titre : Pantalon cargo ample kaki M", "Marque : Sans marque", "Taille : M", "État : Très bon état",
-                      "Catégorie : Pantalons à jambes larges", "Couleur : Kaki", "Matériau : Polyester",
+                      "Catégorie : Pantalons à jambes larges", "Couleur : Kaki", "Matériau : —",         # AC1 (22/12/2026)
                       "Prix : 28,90 €", "Colis : Petit", "Description :\n" + DESCRIPTION):
             self.assertIn(ligne, t)
         self.assertIn("lancher 20,00 €", t)
@@ -130,7 +131,7 @@ class TestP9Modifier(_Base):
     def test_refus_expliques_et_ancienne_valeur_gardee(self):
         for champ, faux, garde in (("Prix", "15 €", "28,90 €"), ("Marque", "Stone Island", "Sans marque"),
                                    ("Marque", "Shein", "Sans marque"), ("Marque", "Cargo", "Sans marque"),
-                                   ("Matériau", "Coton", "Polyester"),
+                                   ("Matériau", "Coton", "—"),
                                    ("Couleur", "arc-en-ciel", "Kaki"), ("Taille", "grande", "M"),
                                    ("Catégorie", "Robes", "Pantalons à jambes larges"), ("État", "comme neuf", "Très bon état"),
                                    ("Colis", "énorme", "Petit"), ("Titre", "Cargo neuf", "Pantalon cargo ample kaki M"),
@@ -231,6 +232,7 @@ class TestP8RienSansAccord(_Base):
         self.assertEqual(len(a.photos), 2)
         self.assertEqual(prix.article(ID)["prix"], 3500)             # le reste du bot connaît le vrai prix
 
+    @mock.patch.object(config, "STOCK_EXIGE", True)  # règle P2 en sommeil depuis le 22/12/2026 (Yacine) : testée allumée
     def test_valider_ne_contourne_ni_l_interrupteur_ni_le_stock(self):
         carte_envoi.proposer(COMPTE, ID)
         self.valide()
@@ -264,7 +266,8 @@ class TestP8RienSansAccord(_Base):
         for i in range(4):
             self.fiche("90000000%d" % i)
             stock.fixer(COMPTE, "90000000%d" % i, 1)
-        with mock.patch("pilote.chaine.permises", return_value=2):
+        # Règle F2 (Yacine, 22/12/2026) : plus de lien avec la rampe, au plus CARTES_A_LA_FOIS en attente.
+        with mock.patch.object(config, "CARTES_A_LA_FOIS", 2):
             publication.proposer_cartes()
             publication.proposer_cartes()
         self.assertEqual(len([c for c in cartes.par_statut("a_envoyer") if c["type"] == "envoi"]), 2)
@@ -277,10 +280,13 @@ class TestP8RienSansAccord(_Base):
             publication.proposer_cartes()
         self.assertEqual(carte_envoi.actuelle(COMPTE, ID)["id"], n)
 
-    def test_publication_coupee_aucune_carte_toute_seule(self):
+    def test_publication_coupee_la_carte_arrive_mais_rien_ne_part(self):
+        """Règle F2 (Yacine, 22/12/2026) : il contrôle chaque fiche avant d'ouvrir la publication (avant : aucune carte)."""
         publication.couper()
         publication.proposer_cartes()
-        self.assertIsNone(carte_envoi.actuelle(COMPTE, ID))
+        self.assertIsNotNone(carte_envoi.actuelle(COMPTE, ID))
+        self.valide()
+        self.assertEqual(self.partants(), [])
 
 
 class TestColis(unittest.TestCase):

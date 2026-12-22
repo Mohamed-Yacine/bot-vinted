@@ -16,7 +16,7 @@ def rediger(reecrit=None, **change):
 class TestNeufEtMarquesPartout(unittest.TestCase):
     def test_arguments_et_style_interdits_retires(self):
         f = rediger(arguments=["Neuf avec étiquette", "Facile à porter"], style="style Zara", type_article="Cargo SHEIN EZwear")
-        self.assertIn("✨ Facile à porter", f["description"])
+        self.assertNotIn("✨", f["description"])                                             # règle AC2 (22/12/2026)
         for mot in ("neuf", "étiquette", "zara", "shein", "ezwear"):
             self.assertNotIn(mot, f["description"].lower())
         self.assertIn("• Type : Pantalon cargo parachute vert kaki", f["description"])      # retombe sur le titre
@@ -41,7 +41,7 @@ class TestNeufEtMarquesPartout(unittest.TestCase):
 
     def test_puces_de_claude_la_liste_est_ajoutee_quand_meme(self):
         f = rediger(description="Un cargo ample.\n• Très confortable")
-        self.assertIn("• Matière : fluide, légère", f["description"])  # DS3 (21/12/2026) : plus le mot « polyester »
+        self.assertIn("• Matière : 100 % polyester, fluide, légère", f["description"])  # AC1 (22/12/2026)
         self.assertEqual(redaction.avec_liste(f)["description"], f["description"])
 
 
@@ -50,7 +50,7 @@ class TestRelectureStricte(unittest.TestCase):
         self.a = annonce.depuis_fiche(FICHE_A, 890, ["/p/face.png", "/p/plat.png", "/p/plat_dos.png"])
         self.lu = {"titre": self.a.titre, "description": self.a.description, "prix": "8,90 €", "marque": "Sans marque",
                    "categorie": "Pantalons à jambes larges", "taille": "M", "etat": "Très bon état", "couleur": "Kaki",
-                   "materiau": "Polyester", "colis_petit": True, "photos": 3}
+                   "materiau": None, "colis_petit": True, "photos": 3}      # AC1 : case vide pour le polyester
 
     def test_tout_bon(self):
         for p in ("8,90 €", "8.90", "8,9\xa0€", "8,90"):

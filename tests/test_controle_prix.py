@@ -11,7 +11,7 @@ import unittest
 from unittest import mock
 
 import test_pilote  # noqa: F401  (prépare une base de test)
-from pilote import alertes, base, controle_prix, prix, shein
+from pilote import alertes, base, config, controle_prix, prix, shein
 
 N = iter(range(10**6))
 
@@ -71,6 +71,7 @@ class TestP5(unittest.TestCase):
             self.assertFalse(self.controle(e).ok, e)
         self.assertFalse(self.controle(controle_prix.PrixIllisible("x")).ok)
 
+    @mock.patch.object(config, "STOCK_EXIGE", True)  # règle P2 en sommeil depuis le 22/12/2026 (Yacine) : testée allumée
     def test_rupture_chez_shein_ne_bloque_pas(self):
         v = self.controle(None)
         self.assertTrue(v.ok)

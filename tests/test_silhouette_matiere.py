@@ -38,10 +38,9 @@ class TestPH3(unittest.TestCase):
 class TestDS3(unittest.TestCase):
     def test_polyester(self):
         f, l = liste()
-        self.assertEqual(l, ["• Matière : fluide, légère, solide et qui sèche vite"])
-        self.assertNotIn("polyester", f["description"].lower())
+        self.assertEqual(l, ["• Matière : 100 % polyester, fluide, légère, solide et qui sèche vite"])      # AC1 (22/12/2026) : la fibre est dite ici…
         self.assertEqual(f["matiere"], "100 % polyester")                         # la vérité reste dans la fiche…
-        self.assertEqual(annonce.depuis_fiche(f, 3090, ["/p/face.png"]).materiau, "Polyester")      # … et dans le champ Vinted
+        self.assertIsNone(annonce.depuis_fiche(f, 3090, ["/p/face.png"]).materiau)              # … et la case Vinted reste vide
         self.assertIn("Matière : 100 % polyester", chaine.texte_fiche(dict(FICHE_C, id="zz")))      # … et sur la carte
 
     def test_polyester_majoritaire(self):
@@ -54,12 +53,12 @@ class TestDS3(unittest.TestCase):
     def test_fluide_seulement_si_c_est_vrai(self):
         for change in ({"titre": "Jean cargo large noir M"}, {"description": "Un cargo en tissu épais et chaud."},
                        {"description": "Doublure polaire toute douce."}):
-            self.assertEqual(liste(**change)[1], ["• Matière : solide et qui sèche vite"], change)
+            self.assertEqual(liste(**change)[1], ["• Matière : 100 % polyester, solide et qui sèche vite"], change)
 
     def test_annonces_deja_ecrites(self):
         d = "Un cargo ample.\n\n• Type : Cargo ample kaki taille M 38\n• Matière : 100 % polyester\n• État : très bon état\n• Taille : M / 38"
         f = redaction.mettre_aux_regles(dict(FICHE, description=d))
-        self.assertIn("• Type : Cargo ample kaki\n• Matière : fluide, légère, solide et qui sèche vite\n", f["description"])
+        self.assertIn("• Type : Cargo ample kaki\n• Matière : 100 % polyester, fluide, légère, solide et qui sèche vite\n", f["description"])
         self.assertEqual(redaction.mettre_aux_regles(f)["description"], f["description"])
 
 

@@ -170,7 +170,7 @@ class Pilote:
         self.dire(chat_id, getattr(self, "_cmd_" + commande)(nom))
 
     def _cmd_aide(self, nom):
-        liste = dict(aiguillage.COMMANDES)
+        liste = {k: v for k, v in aiguillage.COMMANDES.items() if k != "stock" or config.STOCK_EXIGE}
         if nom == config.ADMIN:
             liste.update(aiguillage.COMMANDES_ADMIN)
         return ("Tape un de ces mots, tout seul :\n" + "\n".join("• %s : %s" % x for x in liste.items())
@@ -191,6 +191,17 @@ class Pilote:
 
     def _cmd_prix(self, nom):
         return prix.texte_grille()
+
+    def _cmd_fiches(self, nom):
+        """Toutes les fiches, avec leur numéro et où en est leur contrôle."""
+        dit = {"valide": "✅ validée", "refuse": "❌ refusée"}
+        lignes = []
+        for f in stock.suivies():
+            carte = carte_envoi.actuelle(f["compte"], f["id"])
+            etat_ = {"doute": "⚠️ doute, réponds à sa carte", "en_ligne": "🟢 en ligne", "a_verifier": "❓ à vérifier sur Vinted"}.get(
+                f["statut"]) or (dit.get(carte["statut"], "✋ à contrôler") if carte else "⏳ sa carte va arriver")
+            lignes.append("• %s · %s (%s) : %s" % (stock.reference(f), f["titre"], f["compte"], etat_))
+        return "🔖 Fiches\n" + ("\n".join(lignes) or "Aucune pour l'instant.") + "\n\nPour revoir ou modifier : « annonce 1475 »."
 
     def _cmd_stock(self, nom):
         return stock.liste()
@@ -292,12 +303,11 @@ class Pilote:
         """La carte avec les 10 champs Vinted. Marche aussi quand la publication est coupée : rien ne part."""
         try:
             f = stock.trouver(ref)
-            n = carte_envoi.proposer(f["compte"], f["id"])
+            n = carte_envoi.proposer(f["compte"], f["id"], rouvrir=True)
+            cartes.changer(n, "en_attente", "a_envoyer")          # déjà envoyée plus haut : elle revient en bas de la discussion
         except ValueError as e:
             return "❌ Pas de carte : %s." % e
-        statut = cartes.lire(n)["statut"]
-        return "✅ Tu l'as déjà validée (carte n°%d)." % n if statut == "valide" else \
-            "🚀 L'annonce est sur la carte n°%d." % n
+        return "%s\n%s\nSa carte arrive : ✅, ✏️ ou ❌." % (comptes.etiquette(f), f["titre"])
 
     def _ordre_prix(self, genre, ref, montant):
         """« prix <article> <montant> » (prix fixé à la main) ou « achat <article> <montant> » (prix payé)."""

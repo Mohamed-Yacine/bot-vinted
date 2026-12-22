@@ -72,6 +72,9 @@ MARQUES_ABSENTES_DE_VINTED = {"pavtros"}
 
 # Le bot SAIT publier (22/12/2026). Il ne publie que si Yacine a écrit « publication on » : coupé par défaut, en base.
 VINTED_RELIE = True
+# Règle P2 (stock) retirée par Yacine le 22/12/2026 « pour le moment ». True = une annonce ne part que si la pièce est en main.
+STOCK_EXIGE = False
+CARTES_A_LA_FOIS = 3        # cartes de contrôle en attente en même temps : la suivante arrive quand Yacine a répondu
 
 # --- SHEIN ET FICHES (voir CLAUDE.md, section Shein) -------------------------------
 ADSPOWER_API = "http://127.0.0.1:50325"

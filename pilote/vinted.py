@@ -496,23 +496,24 @@ def remplir(page, a, garde):
 
 def essai(compte, ref, envoyer=None):
     """Règle 7 : remplit tout, relit tout, capture tout, N'ENVOIE RIEN. Renvoie le compte rendu."""
-    from . import annonce, base, carte_envoi, chaine, gardien, prix, redaction
+    from . import annonce, base, carte_envoi, chaine, comptes, gardien, prix, redaction
     sortie = config.DATA / "vinted_essai"
     sortie.mkdir(parents=True, exist_ok=True)
     envoyer = envoyer or (lambda texte, photo=None: print(texte, photo or ""))
     chaine.suivre_cartes(compte)                              # une ✏️ validée est d'abord reportée dans la fiche
     f = trouver_fiche(compte, ref)
-    propre = redaction.mettre_aux_regles(f)                   # E1/E2 sur une fiche écrite avant ces règles
+    validee = carte_envoi.validee(compte, f["id"])            # ce que Yacine a validé ne se réécrit pas
+    propre = f if validee else redaction.mettre_aux_regles(f)      # E1/E2 sur une fiche écrite avant ces règles
     if propre["description"] != f["description"] or propre["titre"] != f["titre"]:
         with base.connexion() as c:
             c.execute("UPDATE fiches SET titre=?, description=? WHERE id=? AND compte=?",
                       (propre["titre"], propre["description"], f["id"], compte))
     a_prix = prix.article(f["id"], f["compte"])
     a = annonce.depuis_fiche(propre, a_prix["prix"] if a_prix else None, photos_de(f))
-    a = carte_envoi.validee(compte, f["id"]) or a             # une carte validée passe avant la fiche (règle P9)
+    a = validee or a             # une carte validée passe avant la fiche (règle P9)
     problemes = a.problemes() + ["fiche : " + d for d in propre.get("doutes", [])]
     if problemes:
-        envoyer("🧪 Essai Vinted ARRÊTÉ avant d'ouvrir le formulaire (rien n'est envoyé) :\n• " + "\n• ".join(problemes))
+        envoyer(comptes.etiquette(f) + "\n🧪 Essai Vinted ARRÊTÉ avant d'ouvrir le formulaire (rien n'est envoyé) :\n• " + "\n• ".join(problemes))
         return {"ok": False, "problemes": problemes}
     garde = gardien.Gardien(compte)
     with garde.page_de_vente() as page:                       # règle P6 : arrêt immédiat si la page n'est pas normale
@@ -528,7 +529,8 @@ def essai(compte, ref, envoyer=None):
         tout = sortie / ("%s_formulaire.png" % compte)
         page.screenshot(path=str(tout), full_page=True)
     bon = not rates and not ecarts_ and toujours_la and bloques == 0
-    lignes = ["🧪 Essai Vinted SANS PUBLIER — %s" % a.titre, "",
+    lignes = [comptes.etiquette(f), "🧪 Essai Vinted SANS PUBLIER — %s" % a.titre,
+              "Pour la modifier : écris « annonce %s »." % f["id"][-4:], "",
               "Rien n'a été envoyé : « Mettre en ligne » et « Sauvegarder le brouillon » étaient bloqués.", ""]
     lignes += ["%s %s%s" % ("✅" if ok else "❌", n, (" : " + d) if d else "") for n, ok, d in journal]
     lignes += ["", "Relu sur la page : catégorie « %s », marque « %s », taille « %s », état « %s », couleur « %s », "
@@ -542,7 +544,7 @@ def essai(compte, ref, envoyer=None):
     lignes += ["", "👍 Tout a pris : le formulaire serait prêt à partir." if bon else
                "👎 Pas prêt : en vrai, cette annonce ne serait PAS envoyée."]
     envoyer("\n".join(lignes), photo=str(haut))
-    envoyer("🧪 Le formulaire en entier (essai, rien n'est publié).", photo=str(tout))
+    envoyer(comptes.etiquette(f) + "\n🧪 Le formulaire en entier (essai, rien n'est publié).", photo=str(tout))
     return {"ok": bon, "journal": journal, "lu": lu, "ecarts": ecarts_}
 
 

@@ -5,7 +5,7 @@ RIEN n'est publié ici. Coupée par défaut ; seul « on » en toutes lettres ou
 import time
 from collections import namedtuple
 
-from . import alertes, base, boutique, carte_envoi, chaine, comptes, config, rythme, stock
+from . import alertes, base, boutique, carte_envoi, cartes, chaine, comptes, config, rythme, stock
 
 CLE = "publication"
 
@@ -30,11 +30,11 @@ def couper():
 
 
 def publiables(compte):
-    """Les fiches prêtes ET en stock, si la publication est ouverte. Sinon rien. Il leur manque encore TON accord."""
+    """Les fiches prêtes (et en stock, si config.STOCK_EXIGE), si la publication est ouverte. Sinon rien. Il leur manque encore TON accord."""
     if not ouverte():
         return []
     chaine.suivre_cartes(compte)
-    return [f for f in chaine.fiches(compte, "prete") if stock.combien(compte, f["id"]) > 0]
+    return [f for f in chaine.fiches(compte, "prete") if not config.STOCK_EXIGE or stock.combien(compte, f["id"]) > 0]
 
 
 def a_envoyer(compte):
@@ -71,7 +71,7 @@ def plus_bon(compte, fiche, annonce):
     if not ok:
         return raison
     if not any(f["id"] == fiche["id"] and a == annonce for f, a in a_envoyer(compte)):
-        return "l'annonce, son stock ou ses photos ont changé"
+        return "l'annonce ou ses photos ont changé"
     return ""
 
 
@@ -80,7 +80,7 @@ Depart = namedtuple("Depart", "fiche annonce quand raison")      # fiche = None 
 
 def depart(compte, maintenant=None):
     """LA seule porte de sortie : la prochaine annonce à publier maintenant, ou la raison pour laquelle rien ne part.
-    Ouverte (P1), en stock (P2), au bon rythme (P4), compte pas arrêté (P6), validée par Yacine (P8)."""
+    Ouverte (P1), en stock si STOCK_EXIGE (P2), au bon rythme (P4), compte pas arrêté (P6), validée par Yacine (P8)."""
     maintenant = maintenant or time.time()
     if not ouverte():
         return Depart(None, None, None, "la publication est coupée")
@@ -98,7 +98,7 @@ def depart(compte, maintenant=None):
         return Depart(None, None, quand, raison)
     prets = a_envoyer(compte)
     if not prets:
-        return Depart(None, None, None, "aucune annonce validée et en stock")
+        return Depart(None, None, None, "aucune annonce validée%s" % (" et en stock" if config.STOCK_EXIGE else ""))
     return Depart(prets[0][0], prets[0][1], None, "")
 
 
@@ -123,20 +123,21 @@ def _attend_une_carte(f):
 
 
 def proposer_cartes():
-    """Envoie les cartes des prochaines annonces, sans dépasser ce que la rampe permet de publier aujourd'hui."""
+    """Règle F2 (22/12/2026) : chaque fiche prête passe en carte de contrôle chez Yacine, publication ouverte ou non.
+    Au plus config.CARTES_A_LA_FOIS sans réponse : la suivante part quand il a répondu."""
+    libres = config.CARTES_A_LA_FOIS - len([c for c in cartes.par_statut(*carte_envoi.EN_COURS) if c["type"] == "envoi"])
+    if libres <= 0:
+        return
     for compte in config.TAILLE_COMPTE:
-        if comptes.de(compte).manque:
-            continue
-        liste = [f for f in publiables(compte) if not de_cote(compte, f["id"]) and not carte_envoi.deja_partie(compte, f["id"])]
-        if not liste:
-            continue
-        libres = [f for f in liste if _attend_une_carte(f)]
-        deja = len([f for f in liste if f not in libres
-                    and carte_envoi.actuelle(compte, f["id"])["statut"] in carte_envoi.EN_COURS + ("valide",)])
-        publiees = len([a for a in boutique.annonces(boutique.minuit()) if a["compte"] == compte])
-        for f in libres[:max(0, chaine.permises(compte) - publiees - deja)]:
+        chaine.suivre_cartes(compte)
+        for f in chaine.fiches(compte, "prete"):
+            if libres <= 0:
+                return
+            if de_cote(compte, f["id"]) or carte_envoi.deja_partie(compte, f["id"]) or not _attend_une_carte(f):
+                continue
             try:
                 carte_envoi.proposer(compte, f["id"])
+                libres -= 1
             except ValueError as e:                        # PasPrete compris ; « annonce <article> » dit pourquoi
                 alertes.noter("Pas de carte pour « %s » : %s" % (f["titre"], e), "publication")
                 mettre_de_cote(compte, f["id"])

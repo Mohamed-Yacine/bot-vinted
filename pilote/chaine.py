@@ -50,7 +50,7 @@ def carte_doute(f, texte, photo=None):
     return cartes.creer("fiche", (entete + texte)[:cartes.TEXTE_MAX], photo=photo)
 
 
-CARTE = re.compile(r"(?:⚠️ Doute : [^\n]*\n\n)?(?P<titre>[^\n]+)\n\n(?P<description>.*?)\n\nTaille : (?P<taille>[^·\n]+?) · "
+CARTE = re.compile(r"(?:⚠️ Doute : [^\n]*\n\n)?(?:🔖 [^\n]*\n\n)?(?P<titre>[^\n]+)\n\n(?P<description>.*?)\n\nTaille : (?P<taille>[^·\n]+?) · "
                    r"Couleur : (?P<couleur>[^·\n]+?) · Matière : (?P<matiere>[^·\n]+?) · Marque", re.S)
 
 
@@ -273,7 +273,8 @@ def controle_final(f, dossier, fournisseur, planche):
 
 
 def texte_fiche(f, resultat=None):
-    lignes = [f["titre"], "", f["description"], "",
+    lignes = [comptes.etiquette(f), ""] if f.get("id") and f.get("compte") else []
+    lignes += [f["titre"], "", f["description"], "",
               "Taille : %s · Couleur : %s · Matière : %s · Marque : %s"
               % (f["taille"], f["couleur"], f["matiere"] or "?", f.get("marque") or config.MARQUE_ANNONCE)]
     try:
@@ -379,7 +380,7 @@ def photos_et_validation(f, compte, studio_mod=None):
             enregistrer(f)
             return f, texte_fiche(f), None
         art = {"titre": f["titre"], "type": f["type"], "coloris": f["couleur"], "photos": photos,
-               "controle": "%s, %s, %s. %s" % (f["titre"], f["couleur"], f["matiere"], f["description"][:600])}
+               "controle": "%s, %s, %s. %s" % (f["titre"], f["couleur"], f["matiere"], (f.get("details") or f["description"])[:600])}
         (dossier / "article.json").write_text(json.dumps(art, ensure_ascii=False, indent=1))
         resultat = reprendre_studio(dossier) or studio_mod.fabriquer(compte, dossier, refs, art)
     except (studio_mod.Ecarte, claude.ErreurClaude) as e:
@@ -461,8 +462,8 @@ def traiter(articles, compte, repondre, a_faire):
             continue
         a_faire -= 1
         if f["statut"] == "prete":
-            repondre("✅ Fiche prête, acceptée toute seule (rien n'est publié) :\n\n" + texte,
-                     photo=str(planche) if planche else None)
+            repondre("✅ Fiche prête : %s\n%s\nSa carte arrive (✅ / ✏️ / ❌), avec tous les champs Vinted. Rien n'est publié."
+                     % (f["titre"], comptes.etiquette(f)))
         else:
             repondre("⚠️ Fiche avec un doute : carte n°%d envoyée.\n%s" % (f["carte"], f["doute"]))
     if mis_de_cote:

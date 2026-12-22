@@ -110,10 +110,8 @@ class TestImportants(test_publieur._Base):
     def test_i2_un_article_de_cote_laisse_la_place(self):
         self.fiche("900000002")
         stock.fixer(C, "900000002", 1)
-        with mock.patch.object(chaine, "permises", return_value=1):
-            publication.proposer_cartes()
-            self.assertIsNone(carte_envoi.actuelle(C, "900000002"))
-            publication.mettre_de_cote(C, ID)
+        publication.mettre_de_cote(C, ID)                                # règle F2 (22/12/2026) : plus de rampe sur les cartes
+        with mock.patch.object(config, "CARTES_A_LA_FOIS", 1):
             publication.proposer_cartes()
         self.assertIsNotNone(carte_envoi.actuelle(C, "900000002"))
         self.assertIn("mise de côté", publication.resume())

@@ -20,7 +20,8 @@ def envoyer(tg, chat_id, texte, nature, photo=None, **plus):
     if photo and os.path.isfile(photo):
         if len(texte) <= LEGENDE_MAX:
             return dict(tg.appel("sendPhoto", photo=photo, delai=90, chat_id=chat_id, caption=texte, **plus), legende=True)
-        tg.appel("sendPhoto", photo=photo, delai=90, chat_id=chat_id)
+        titre = next((l for l in texte.split("\n") if l.startswith("🔖")), "")      # la photo dit de quelle fiche elle parle
+        tg.appel("sendPhoto", photo=photo, delai=90, chat_id=chat_id, **({"caption": titre} if titre else {}))
     elif photo:
         texte += "\n\n⚠️ Photo introuvable."
     return dict(tg.appel("sendMessage", chat_id=chat_id, text=texte[:4000],

@@ -13,6 +13,7 @@ COMMANDES = {
     "tableau": "le lien du tableau de bord et les cartes",
     "tus": "ce que le bot a gardé pour lui",
     "prix": "la grille des prix actuelle",
+    "fiches": "toutes les fiches, avec leur numéro",
     "stock": "le stock de chaque article",
     "publication": "si la publication sur Vinted est ouverte ou coupée",
     "aide": "cette liste",

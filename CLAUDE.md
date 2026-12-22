@@ -73,9 +73,9 @@ Claude construit le bot avec Yacine, étape par étape.
 
 ## Plusieurs comptes, aucun mélange (règles MC1–MC4 validées par Yacine le 22/12/2026)
 - MC1 FAIT (tests : `tests/test_deux_comptes.py`). Le même article Shein peut être sur deux comptes : une ligne par compte ET
-  article dans `fiches` et `prix_articles`, donc sa fiche, son prix, son plancher, son stock et ses alertes. Toujours passer le compte :
+  article dans `fiches` et `prix_articles`, donc sa fiche, son prix, son plancher et ses alertes. Toujours passer le compte :
   `prix.article(id, compte)`. Sans compte, un article présent deux fois = None ou refus, jamais deviné. Sur Telegram, le bot
-  affiche alors « 4742 eden », à retaper tel quel : « stock 4742 eden 2 », « annonce 4742 eden ».
+  affiche alors « 4742 eden », à retaper tel quel : « annonce 4742 eden ».
 - MC2 FAIT (tests : `tests/test_comptes_separes.py`). Nom de compte mal écrit (« cherche … edden », « vittoria ») = rien ne part, le
   bot propose le bon nom (`aiguillage.compte_mal_ecrit`). Compte absent de `config.TAILLE_COMPTE` = ni recherche ni publication.
 - MC3 FAIT (tests : `tests/test_bon_compte_vinted.py`). `Gardien` lit le pseudo connecté (`gardien.PSEUDO`) à l'ouverture de la page
@@ -304,8 +304,15 @@ R1. (abandonnée le 21/12/2026 par Yacine) On garde la chambre d'origine : devan
 
 - P1 FAIT (`pilote/publication.py`). Coupée par défaut ; « publication on » (Yacine seul), « publication off » (tout le monde).
   « on » est refusé et non mémorisé tant que `VINTED_RELIE` est faux.
-- P2 FAIT (`pilote/stock.py`). « stock <article> <nombre> » = pièces vraiment en main ; à zéro, jamais publiable.
-  Tests P1 et P2 : `tests/test_publication_stock.py`. `publication.publiables()` = ouvert, prête et en stock (il manque encore l'accord, P8).
+- P2 (stock) RETIRÉE par Yacine le 22/12/2026 : le bot ne demande plus de stock et n'en parle plus. Tests P1 : `tests/test_publication_stock.py`.
+- F1–F4 FAIT (Yacine, 22/12/2026 ; tests : `tests/test_controle_fiches.py`) :
+  F1. Sans stock, une rupture chez Shein BLOQUE l'annonce (personne n'a la pièce).
+  F2. CHAQUE fiche prête arrive à Yacine en carte ✅ / ✏️ / ❌ avec les 10 champs Vinted, publication ouverte ou non ; au plus
+      `CARTES_A_LA_FOIS` (3) sans réponse. « annonce 1475 » la renvoie, et rouvre une carte déjà validée. « fiches » = la liste.
+  F3. ✏️ : la nouvelle carte dit ce qui a changé et ce qui n'a pas pu l'être. Après le ✅, titre, description et couleur sont
+      reportés dans la fiche ; jamais la composition. Les photos ne se modifient pas depuis la carte (elle le dit).
+  F4. Tout message sur une fiche commence par « 🔖 Fiche 1475 · compte » (`comptes.etiquette`). Jamais parler à Yacine d'une fiche
+      par un numéro qu'il ne voit pas : donner aussi son titre.
 - LE VRAI CLIC FAIT (`pilote/publieur.py`, tests : `tests/test_publieur.py` ; vrai navigateur sur une fausse page :
   `outils/essai_bouton.py`). Ordre : `publication.depart()` → prix Shein (P5) → page (P6) → remplir et relire → viser → `plus_bon()`
   (tout est ENCORE vrai) → intention notée → UN clic → résultat. Le verrou de la page ne s'ouvre que pour ce bouton et ce clic.
@@ -319,19 +326,19 @@ R1. (abandonnée le 21/12/2026 par Yacine) On garde la chambre d'origine : devan
   fait foi (`carte_envoi.deja_partie`), pas le statut de la fiche ; « pause » arrête aussi la publication ; page figée plus de
   15 min = le pilote redémarre.
 - RAMPE (décision de Yacine, 22/12/2026) : 1, 2, 3, puis 5 annonces par jour, comptées en jours où le compte a VRAIMENT publié.
-- P3 À FAIRE. Vente = stock −1 ; s'il en reste, remise en ligne ; sinon prévenir Yacine pour en racheter.
+- P3 À FAIRE. Remise en ligne après une vente (à redéfinir avec Yacine, sans le stock).
 - P4 FAIT (`pilote/rythme.py`, tests : `tests/test_rythme.py`). De 9 h (ouverture variable, jusqu'à 55 min plus tard) à 21 h 50, écart au
   hasard de 45 min à 2 h 30 gardé en base, nombre par jour selon la rampe, jamais de rattrapage en rafale. Réglages : `PUBLICATION`.
-  `publication.depart(compte)` = LA seule porte de sortie (P1, P2, P4, P6 et P8 verts ensemble).
+  `publication.depart(compte)` = LA seule porte de sortie (P1, P4, P6 et P8 verts ensemble).
 - P5 FAIT (`pilote/controle_prix.py`, tests : `tests/test_controle_prix.py`). Prix Shein relu juste avant. « Trop monté » =
   notre prix passerait sous le plancher calculé au prix du jour. Répond oui ou non, ne change jamais un prix. Page
-  illisible ou vérification = non. Rupture chez Shein = oui (la pièce est déjà en main). À brancher dans la publication.
+  illisible ou vérification = non. Rupture chez Shein = non (F1). À brancher dans la publication.
   Le contrôle du prix est une VISITE : `chaine.visite_permise()` (une visite Shein par heure, recherche comprise ; rien après
   3 vérifications) et `verrou.un_seul("shein")` (un seul programme sur Shein, même un script lancé à la main). Trop tôt, occupé
   ou vérification = `Verdict.quand` (réessayer plus tard), sans alerte. Tests : `tests/test_shein_partage.py`.
 - P8 FAIT (`pilote/carte_envoi.py`, `pilote/champs.py`, tests : `tests/test_carte_envoi.py`). RIEN ne part sans le ✅ de Yacine sur la
   carte `envoi` de cette annonce, même sans doute. Une annonce ne part QUE de `publication.a_envoyer()`. Photos changées ou
-  plancher monté après le ✅ = nouvelle carte. Cartes envoyées seules quand la publication est ouverte (au plus la rampe du jour).
+  plancher monté après le ✅ = nouvelle carte. Envoi des cartes : règle F2.
 - P9 FAIT. La carte montre les 10 champs Vinted et ✏️ peut changer n'importe lequel ; la carte corrigée revient avant l'envoi.
   « annonce <4 derniers chiffres> » la demande à tout moment, même publication coupée. La carte validée EST l'annonce
   (relue telle quelle). Un changement refusé (`champs.Regles`) garde l'ancienne valeur et dit pourquoi : prix sous le plancher,
@@ -341,15 +348,19 @@ R1. (abandonnée le 21/12/2026 par Yacine) On garde la chambre d'origine : devan
   page laissée ouverte, une alerte avec capture. « compte ok » (Yacine) : le bot relit la page avant de reprendre.
 - P7 À FAIRE. Bilan du soir : publié, vendu, bloqué.
 
-- DS1 (21/12/2026, les gens n'aiment pas lire ; tests : `tests/test_description_liste.py`) : 2 à 4 phrases
-  naturelles (Claude), puis une liste à puces CONSTRUITE PAR LE CODE à partir de la fiche (type, vraie matière,
-  couleur, style, état, taille et mesures), puis 1-2 arguments de vente (« ✨ … »). `redaction.avec_liste`.
+- AC1–AC3 (règles de Yacine, 22/12/2026 ; tests : `tests/test_annonce_courte.py`) :
+  AC1. Matière principale POLYESTER = case « Matériau » de Vinted laissée VIDE (`annonce.case_materiau`), car c'est dans la description :
+       la ligne « • Matière » commence donc TOUJOURS par la vraie composition (« 100 % polyester, fluide, légère… »). Autre fibre : case remplie.
+  AC2. La description = SEULEMENT la liste à puces construite par le code (type, matière, couleur, style, état, taille). Aucune phrase
+       au-dessus, aucune ligne « ✨ ». Les phrases de Claude restent dans `f["details"]`, pour le contrôle des photos, jamais publiées.
+       Une annonce déjà validée n'est jamais réécrite.
+  AC3. La carte montre en haut « 💶 PRIX SUR VINTED », puis achat, plancher et marge. ✏️ « prix 35 » le change (jamais sous le plancher).
 - DS2 (21/12/2026 au soir ; tests : `tests/test_sans_mesures.py`) : AUCUNE mesure en cm dans l'annonce, Yacine les donne en
   message ; elles restent dans la fiche et sur la carte Telegram (📏). `redaction.sans_mesures`.
 - RF1. `python -m pilote.chaine refaire <compte> <article>…` refait seulement la photo portée ; ratée = fiche en doute.
   `python -m pilote.chaine regles <compte>` remet les annonces prêtes aux règles d'écriture.
-- DS3. Polyester majoritaire : la description dit « fluide, légère, solide et qui sèche vite » (« solide et qui sèche vite » si
-  jean, épais ou doublé) au lieu du mot. Le champ Matériau de Vinted dit TOUJOURS Polyester ; la vraie composition reste sur la carte.
+- DS3. Polyester majoritaire : après la composition, ses vraies qualités, « fluide, légère, solide et qui sèche vite » (« solide et
+  qui sèche vite » si jean, épais ou doublé). La composition elle-même est toujours écrite (AC1).
 - RÈGLES E1 et E2 (21/12/2026, tests : `tests/test_marque_etat.py`) :
   E1. L'annonce est en « Très bon état » (`config.ETAT_ANNONCE`, choix de Yacine). La description ne dit donc
       JAMAIS « neuf », « jamais porté » ni « avec étiquette » : une annonce ne se contredit pas elle-même.

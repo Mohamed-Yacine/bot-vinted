@@ -141,6 +141,7 @@ class TestRienNePart(_Base):
         self.assertGreater(float(base.lire(rythme.CLE % C)), time.time() + 1700)
         self.assertEqual(self.alertes("publication"), [])
 
+    @mock.patch.object(config, "STOCK_EXIGE", True)  # règle P2 en sommeil depuis le 22/12/2026 (Yacine) : testée allumée
     def test_tout_change_pendant_le_remplissage(self):
         """La dernière vérification, juste avant le clic."""
         for nom, change in (("coupée", publication.couper), ("stock", lambda: stock.fixer(C, ID, 0)),

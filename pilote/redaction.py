@@ -99,29 +99,36 @@ def phrases_interdites(texte, matiere=None):
     return mauvaises
 
 
+QUALITES = ("fluide, légère, solide et qui sèche vite", "solide et qui sèche vite")
+
+
 def matiere_annonce(f):
-    """Règle DS3 : pour du polyester, on dit ses vraies qualités ; toute autre matière est écrite telle quelle.
-    « Fluide, légère » seulement si rien ne dit le contraire. Le champ Matériau de Vinted dit toujours Polyester."""
+    """La vraie composition, toujours (règle AC1 : la case Matériau reste vide pour le polyester, c'est donc ici qu'on le dit).
+    Pour du polyester, ses vraies qualités en plus ; « fluide, légère » seulement si rien ne dit le contraire (règle DS3)."""
     from . import annonce
     m = (f.get("matiere") or "").strip()
     if annonce.materiau_vinted(m) != "Polyester":
         return m
+    texte = "%s\n%s" % (f.get("details") or "", f.get("description") or "")
+    deja = next((q for q in QUALITES if q in texte), None)
     lourd = annonce.est_en_jean(f) or re.search(r"[ée]pais|chaud|polaire|molleton|doubl[ée]\b|doublure (?!absente)|lourd",
-                                                re.sub(r"sans doublure", "", f.get("description") or ""), re.I)
-    return "solide et qui sèche vite" if lourd else "fluide, légère, solide et qui sèche vite"
+                                                re.sub(r"sans doublure", "", texte), re.I)
+    return "%s, %s" % (m, deja or QUALITES[1 if lourd else 0])
 
 
 TAILLE_FIN = re.compile(r"\s*(taille\s*)?\b[SM]\s*(/?\s*\d+)?\s*$")
 
 
 def avec_liste(f):
-    """Règle DS1 : sous les phrases, la liste à puces construite à partir de la fiche (jamais inventée), puis les
-    arguments de vente. Ne fait rien si la description a déjà sa liste."""
+    """La description = la liste à puces, et rien d'autre (règle AC2), construite à partir de la fiche, jamais inventée.
+    Si la description a déjà sa liste, on n'en garde que les puces, type et matière remis aux règles."""
     f = dict(f)
     d = (f.get("description") or "").strip()
     if "\n• État : " in "\n" + d:
         lignes = []                              # liste déjà là : on remet seulement type et matière aux règles
         for l in d.split("\n"):
+            if not l.startswith("• "):
+                continue
             if l.startswith("• Type : "):
                 l = TAILLE_FIN.sub("", l)
             elif l.startswith("• Matière : ") and matiere_annonce(f):
@@ -129,7 +136,7 @@ def avec_liste(f):
             lignes.append(l)
         f["description"] = "\n".join(lignes)
         return f
-    # Style, arguments et type passent le même filtre que le reste : un morceau interdit est retiré, pas publié.
+    # Style et type passent le même filtre que le reste : un morceau interdit est retiré, pas publié.
     propre = lambda t: "" if phrases_interdites(t or "") else (t or "").strip()
     type_article = TAILLE_FIN.sub("", propre(f.get("type_article")) or propre(f.get("titre"))).strip()
     taille = f.get("taille") or ""               # règle DS2 : jamais les mesures, Yacine les donne en message
@@ -140,8 +147,7 @@ def avec_liste(f):
     liste += ["• Style : " + style] if style and propre("Style : " + style) else []
     liste += ["• État : " + config.ETAT_ANNONCE.lower()]
     liste += ["• Taille : " + taille] if taille.strip() else []
-    arguments = [propre(a) for a in (f.get("arguments") or []) if propre(a)][:2]
-    f["description"] = d + "\n\n" + "\n".join(liste) + ("\n\n✨ " + " · ".join(arguments) if arguments else "")
+    f["description"] = "\n".join(liste)
     return f
 
 
@@ -201,7 +207,7 @@ def mettre_aux_regles(f, demander=None):
     f = dict(f)
     f["marque"] = config.MARQUE_ANNONCE
     f["description"] = sans_mesures(sans_ligne_marque(f.get("description") or ""))
-    return verifier_tout(avec_liste(relire(f, demander)))
+    return verifier_tout(relire(avec_liste(f), demander))
 
 
 def rediger(article, demander=None, systeme=None):
@@ -215,7 +221,7 @@ def rediger(article, demander=None, systeme=None):
     except claude.ErreurClaude as e:
         raise ErreurRedaction("Claude n'a pas rédigé la fiche (%s)" % e) from None
     f["marque"] = config.MARQUE_ANNONCE          # règle E2
-    f["description"] = sans_mesures(sans_ligne_marque(f["description"]))
+    f["details"], f["description"] = f["description"], ""      # règle AC2 : pour le contrôle des photos, jamais publié
     f["doutes"] = list(f.get("doutes") or [])
     f["remarques"] = list(f.get("remarques") or [])
     relire(f, demander)

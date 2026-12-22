@@ -54,8 +54,11 @@ class TestRedaction(unittest.TestCase):
         self.assertNotIn("cm", f["description"])
 
     def test_re5_jamais_pretendre_l_avoir_porte(self):
+        # Règle AC2 (22/12/2026) : les phrases ne sont plus publiées, elles ne peuvent donc plus rien prétendre.
         for d in ("Je le portais avec un gros sweat.", "Je le mets souvent avec des derbies."):
-            self.assertIn("porté", " ".join(self.preparer("eden", description=d)[0]["doutes"]), d)
+            f = self.preparer("eden", description=d)[0]
+            self.assertIsNone(redaction_eden.FAUX_VECU.search(f["description"]), d)
+            self.assertIsNotNone(redaction_eden.FAUX_VECU.search(d), d)
         self.assertTrue(redaction.phrases_interdites("Je l'ai porté deux fois."))      # déjà interdit pour tous
         for d in ("Ça va bien avec un gros sweat.", "Je le vends car il est trop grand."):
             self.assertIsNone(redaction_eden.FAUX_VECU.search(d), d)
@@ -78,7 +81,7 @@ class TestCategorieHomme(unittest.TestCase):
 
     def test_annonce_complete(self):
         a = annonce.depuis_fiche(fiche(), 3590, ["/p/face.png"])
-        self.assertEqual((a.taille, a.couleur, a.materiau, a.marque, a.problemes()), ("M", "Noir", "Polyester", "Sans marque", []))
+        self.assertEqual((a.taille, a.couleur, a.materiau, a.marque, a.problemes()), ("M", "Noir", None, "Sans marque", []))
 
     def test_correction_de_la_carte(self):
         self.assertEqual(champs.Regles(fiche()).categorie("jogging"), annonce.CATEGORIES_HOMME["Jogging"])

@@ -66,6 +66,11 @@ def separer(ref):
     return ref, None
 
 
+def etiquette(fiche):
+    """« 🔖 Fiche 1475 · vittoria_nike » : en tête de tout message sur une fiche, pour savoir de laquelle on parle."""
+    return "🔖 Fiche %s · %s" % (fiche["id"][-4:], fiche["compte"])
+
+
 def cle(prefixe, compte, article):
     """La clé d'une alerte sur un article. Le 1er compte garde l'ancienne forme ; les autres ajoutent leur nom."""
     return "%s:%s%s" % (prefixe, article, "" if compte == next(iter(config.TAILLE_COMPTE)) else ":" + compte)

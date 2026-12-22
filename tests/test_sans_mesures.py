@@ -30,19 +30,20 @@ class TestDS2(unittest.TestCase):
         # la composition n'est plus répétée dans les phrases
         f = redaction.mettre_aux_regles(dict(FICHE, description=VIEILLE), demander=None)
         self.assertNotRegex(f["description"], r"\d\s*cm")
-        self.assertEqual(f["description"].count("polyester"), 0)  # DS3 (21/12/2026) : plus le mot « polyester »
-        self.assertIn("Coupe ample, taille naturelle.", f["description"])
+        self.assertEqual(f["description"].count("polyester"), 1)            # AC1 et AC2 (22/12/2026) : une fois, dans la liste
+        self.assertNotIn("Coupe ample, taille naturelle.", f["description"])
 
     def test_liste_deja_la_avec_mesures(self):
         d = VIEILLE + "\n\n• Matière : 100 % polyester\n• État : très bon état\n• Taille : M / 38 (Tour de hanches : 112 cm ; entrejambe : 72,3 cm)"
         f = redaction.mettre_aux_regles(dict(FICHE, description=d))
         self.assertTrue(f["description"].endswith("• Taille : M / 38"))
-        self.assertIn("• Matière : fluide, légère", f["description"])  # DS3 (21/12/2026) : plus le mot « polyester »
+        self.assertIn("• Matière : 100 % polyester, fluide, légère", f["description"])  # AC1 (22/12/2026)
         self.assertEqual(redaction.mettre_aux_regles(f)["description"], f["description"])
 
-    def test_tout_en_une_ligne_on_garde_le_texte(self):
+    def test_tout_en_une_ligne_il_ne_reste_que_la_liste(self):
         f = redaction.mettre_aux_regles(dict(FICHE, description="Cargo ample, hanches 112 cm, très confortable."))
-        self.assertIn("Cargo ample, très confortable.", f["description"])
+        self.assertNotIn("112", f["description"])
+        self.assertTrue(f["description"].startswith("• Type"))              # AC2 (22/12/2026)
 
     def test_la_carte_montre_les_mesures_a_yacine(self):
         f = dict(FICHE_C, id="zz", mesures="hanches 112 cm")

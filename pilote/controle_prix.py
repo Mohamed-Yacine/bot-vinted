@@ -85,6 +85,8 @@ class ControlePrix:
         if lu is not None and prix.plancher(lu) > article["prix"]:
             return self._refuser(fiche, "Shein est monté à %s. Il faudrait vendre au moins %s, l'annonce est à %s" % tuple(
                 boutique.euros(x) for x in (lu, prix.plancher(lu), article["prix"])))
+        if lu is None and not config.STOCK_EXIGE:              # personne n'a la pièce : on ne vend pas ce qu'on ne peut plus acheter
+            return self._refuser(fiche, "l'article est en rupture chez Shein")
         alertes.regler(self._cle(fiche))
         return Verdict(True, "en rupture chez Shein" if lu is None else "Shein à %s" % boutique.euros(lu))
 

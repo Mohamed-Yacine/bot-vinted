@@ -1,4 +1,4 @@
-"""Le stock (règle P2, 22/12/2026) : le nombre de pièces que Yacine a VRAIMENT en main, article par article.
+"""Retrouver une fiche par son numéro (« 1475 »), et le stock (règle P2, en sommeil : config.STOCK_EXIGE) : le nombre de pièces que Yacine a VRAIMENT en main, article par article.
 
 Zéro par défaut : un article qu'on n'a pas n'est jamais publiable.
 """

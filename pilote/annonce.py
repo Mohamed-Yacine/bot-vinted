@@ -82,6 +82,12 @@ def materiau_vinted(matiere):
     return next((nom for mot, nom in FIBRES.items() if _a(mot, fibre)), None)
 
 
+def case_materiau(matiere):
+    """Règle AC1 : polyester = case laissée vide, la composition est déjà écrite dans la description."""
+    fibre = materiau_vinted(matiere)
+    return None if fibre == "Polyester" else fibre
+
+
 def prix_texte(centimes):
     return None if centimes is None else "%d,%02d" % (centimes // 100, centimes % 100)
 
@@ -125,5 +131,5 @@ def depuis_fiche(fiche, prix_centimes, photos):
     taille = (fiche.get("taille") or "M").split("/")[0].strip() or "M"
     return Annonce(titre=fiche.get("titre") or "", description=fiche.get("description") or "",
                    categorie=chemin_categorie(fiche), couleur=couleur_vinted(fiche.get("couleur")),
-                   couleur_fiche=fiche.get("couleur") or "", materiau=materiau_vinted(fiche.get("matiere")),
+                   couleur_fiche=fiche.get("couleur") or "", materiau=case_materiau(fiche.get("matiere")),
                    prix=prix_texte(prix_centimes), photos=list(photos), taille=taille)

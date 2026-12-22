@@ -143,10 +143,11 @@ class TestRedaction(unittest.TestCase):
         def demander(systeme, message, schema, delai=0):
             appels.append(message)
             if len(appels) == 1:
-                return dict(FICHE, description="Selon le vendeur, taille normale.")
-            return {"texte": "Taille normale."}
+                return dict(FICHE, titre="Cargo neuf vert M")      # AC2 (22/12/2026) : seul le titre est encore une phrase
+            return {"texte": "Cargo vert M"}
         f = redaction.rediger({"taille": "M", "texte": "..."}, demander=demander)
         self.assertEqual(len(appels), 2)
+        self.assertEqual(f["titre"], "Cargo vert M")
         self.assertFalse(redaction.phrases_interdites(f["description"]))
 
     def test_matiere_absente_doute(self):

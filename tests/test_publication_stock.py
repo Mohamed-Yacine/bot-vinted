@@ -161,6 +161,7 @@ class TestPubliables(_Base):
     def test_rien_si_coupee(self):
         self.assertEqual(self.ids(), [])
 
+    @mock.patch.object(config, "STOCK_EXIGE", True)  # règle P2 en sommeil depuis le 22/12/2026 (Yacine) : testée allumée
     def test_seulement_ceux_en_stock(self):
         base.ecrire("publication", "on")
         self.assertEqual(self.ids(), ["469411475"])

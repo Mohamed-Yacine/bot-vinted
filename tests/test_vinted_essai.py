@@ -28,7 +28,7 @@ class TestEcarts(unittest.TestCase):
         self.a = annonce.depuis_fiche(FICHE, 3090, ["/p/face.png"])
         self.lu = {"titre": self.a.titre, "description": self.a.description, "prix": "30.90",
                    "categorie": "Pantalons à jambes larges", "marque": "Sans marque", "taille": "M",
-                   "etat": "Très bon état", "couleur": "Kaki", "materiau": "Polyester", "colis_petit": True,
+                   "etat": "Très bon état", "couleur": "Kaki", "materiau": None, "colis_petit": True,      # AC1 : case vide pour le polyester
                    # Modifié le 21/12/2026 (audit) : le nombre de photos est maintenant comparé aussi.
                    "photos": 1}
 
