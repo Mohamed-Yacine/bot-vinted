@@ -1,7 +1,7 @@
 # Bot Vinted
 
 ## Le projet
-Bot  — repérage de best-sellers (usage perso) via Pinterest Trends filtrées sur Mode féminine, France et UK/US pour anticiper de 2 à 4 semaines.
+Bot  — repérage de best-sellers (usage perso) via Pinterest Trends filtrés sur France et UK/US pour anticiper de 2 à 4 semaines.
 Claude construit le bot avec Yacine, étape par étape.
 
 ## Règles du dossier
@@ -36,7 +36,7 @@ Claude construit le bot avec Yacine, étape par étape.
 - Yacine reçoit AUSSI les cartes adressées à Adnene, avec les boutons (`COPIE_ADMIN`) : le premier qui répond
   décide, puis la carte se met à jour chez les deux.
 - Demander un accord : `pilote.cartes.creer("fiche", texte, photo=...)`, puis lire le statut de la carte.
-- Rien n'est envoyé à une cliente sans carte validée. Une fiche est publiable si elle est validée par carte,
+- Rien n'est envoyé sans carte validée. Une fiche est publiable si elle est validée par carte,
   OU acceptée seule par la chaîne parce qu'elle n'a AUCUN doute (voir section Shein et fiches).
 
 ## Alertes : l'essentiel seulement, jamais de spam
@@ -62,7 +62,7 @@ Claude construit le bot avec Yacine, étape par étape.
   `Recuperer_pages_shein.command` les copie dans `tests/pages/`, testées par `tests/test_pages_reelles.py`.
 
 ## Boutique et références de compte
-- Vittoria vend uniquement des pantalons cargo et outdoor AMPLES pour femme, tailles S et M (voir Planning des comptes).
+- Vittoria vend uniquement des pantalons cargo et outdoor AMPLES pour femme, tailles M (voir Planning des comptes).
 - Un compte = un dossier `data/comptes/<nom>/` sur le serveur. Un nouveau compte ne touche jamais aux autres dossiers.
 - Références d'un compte : personne.png, chambre.png, parquet.png, fiche.txt, profil.png,
   dans `comptes/<nom>/references/` sur le Mac et `data/comptes/<nom>/references/` sur le serveur.
