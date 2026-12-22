@@ -1,0 +1,27 @@
+# Secrets et environnement
+.env
+.env.*
+*.pem
+*.key
+.venv/
+.claude/
+.codex/
+
+# Données et photos : jamais sur GitHub
+/articles/
+/comptes/
+/accounts/
+/images/
+/images_test/
+/data/
+/logs/
+/tests/pages/
+_to_delete/
+*.db
+*.log
+
+# Divers
+__pycache__/
+*.pyc
+.DS_Store
+.lanceur/

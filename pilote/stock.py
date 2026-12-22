@@ -1,0 +1,67 @@
+"""Le stock (règle P2, 22/12/2026) : le nombre de pièces que Yacine a VRAIMENT en main, article par article.
+
+Zéro par défaut : un article qu'on n'a pas n'est jamais publiable.
+"""
+from . import base, chaine, config
+
+STOCK_MAX = 99      # au-delà, c'est sûrement une faute de frappe
+SUIVIES = ("prete", "doute", "en_ligne", "a_verifier")
+ETATS = {"en_ligne": " (en ligne)", "a_verifier": " (à vérifier sur Vinted)"}
+
+
+class ArticleIntrouvable(ValueError):
+    pass
+
+
+def combien(compte, article):
+    with base.connexion() as c:
+        r = c.execute("SELECT pieces FROM stock WHERE compte=? AND article=?", (compte, article)).fetchone()
+    return r["pieces"] if r else 0
+
+
+def fixer(compte, article, pieces):
+    if not 0 <= pieces <= STOCK_MAX:
+        raise ValueError("le stock doit être entre 0 et %d" % STOCK_MAX)
+    with base.connexion() as c:
+        c.execute("INSERT INTO stock(compte,article,pieces) VALUES(?,?,?) "
+                  "ON CONFLICT(compte,article) DO UPDATE SET pieces=excluded.pieces", (compte, article, pieces))
+
+
+def suivies():
+    """Les fiches dont on peut donner le stock, tous comptes confondus."""
+    toutes = []
+    for compte in config.TAILLE_COMPTE:
+        chaine.suivre_cartes(compte)
+        toutes += chaine.fiches(compte, *SUIVIES)
+    return toutes
+
+
+def _correspond(f, ref):
+    if ref.isdigit():
+        # Un numéro court est une carte ; à partir de 4 chiffres, c'est la fin de la référence Shein.
+        return f["id"].endswith(ref) if len(ref) >= 4 else f["carte"] == int(ref)
+    return all(mot in (f["titre"] or "").casefold() for mot in ref.casefold().split())
+
+
+def trouver(ref):
+    """LA fiche désignée ; aucune ou plusieurs = erreur, on ne devine jamais."""
+    trouvees = [f for f in suivies() if _correspond(f, ref)]
+    if len(trouvees) != 1:
+        raise ArticleIntrouvable("%s « %s »" % ("plusieurs articles pour" if trouvees else "je ne trouve pas", ref))
+    return trouvees[0]
+
+
+def reference(f):
+    """Les derniers chiffres (4 au moins) qui désignent CETTE fiche et aucune autre."""
+    autres = [g["id"] for g in suivies() if g["id"] != f["id"]]
+    return next((f["id"][-n:] for n in range(4, len(f["id"])) if not any(a.endswith(f["id"][-n:]) for a in autres)), f["id"])
+
+
+def ligne(f):
+    return "%s · %s : %d%s" % (reference(f), f["titre"] or "?", combien(f["compte"], f["id"]), ETATS.get(f["statut"], ""))
+
+
+def liste():
+    lignes = [ligne(f) for f in suivies()]
+    return "📦 Stock\n" + ("\n".join("• " + l for l in lignes) or "Aucune fiche pour l'instant.") \
+        + "\n\nPour changer : « stock 1234 3 » (les 4 chiffres du début de ligne, puis le nombre de pièces que tu as)."
