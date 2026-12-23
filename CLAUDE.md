@@ -61,6 +61,39 @@ Claude construit le bot avec Yacine, étape par étape.
 - Pages Shein réelles : le bot garde une copie des pages lues (`data/shein_pages/`, 30 dernières).
   `Recuperer_pages_shein.command` les copie dans `tests/pages/`, testées par `tests/test_pages_reelles.py`.
 
+## Façon de coder (DEV1–DEV8, 23/12/2026 : méthode d'un développeur senior, ami de Yacine, adaptée à ce bot)
+L'idée : séparer CE QUE fait le bot (ses règles) de COMMENT il le fait (Vinted, Shein, Telegram, base, Claude, Codex, heure).
+Le jour où Vinted change sa page, aucune règle ne bouge ; le jour où Yacine change une règle, aucune page ne bouge.
+- DEV1. QUI FAIT QUOI (pas de nouveaux dossiers : ces rôles existent déjà ; tout nouveau fichier est ajouté ici) :
+  - Règles (le cœur) : `prix`, `style`, `annonce`, `champs`, `comptes`, `entrepot`, `rythme`, `redaction`, `redaction_eden`.
+  - Actions (ce que Yacine demande) : `chaine` (chercher), `carte_envoi` (contrôler), `publication` et `publieur` (publier), `controle_prix`,
+    `stock` (retrouver une fiche).
+  - Entrée : `telegram`, `aiguillage`, `__main__`, `tableau`. Ils transmettent et affichent, ils ne décident d'aucune règle.
+  - Technique : `vinted`, `gardien`, `shein`, `verifications`, `adspower`, `claude`, `envoi`, `base`, `boutique`, `cartes`, `alertes`,
+    `verrou`, `brancher`, `correcteur`, et `studio.py`. Réglages : `config`.
+- DEV2. SENS UNIQUE. Une règle n'appelle jamais une page, Telegram, Claude NI LA BASE ; l'heure et le hasard lui sont donnés aussi.
+  Exemples à copier : `ControlePrix(lecteur=…)`, `Rythme(compte, hasard=…)`, `redaction.rediger(…, demander=…)`, `maintenant=None`.
+  Demi-exemple : `Publieur(compte, controle=…)` reçoit le contrôle du prix, mais fabrique encore lui-même son rythme et son gardien.
+- DEV3. ON RANGE EN PASSANT. Pas de grande refonte (Yacine l'a refusée le 22/12/2026). Tout NOUVEAU code respecte DEV1 et DEV2 ; l'ancien
+  n'est rangé que s'il faut déjà le modifier, sans changer ce qu'il fait, tests verts avant et après. Encore mélangés (enlever un nom
+  quand c'est fait) : `prix` (base, cartes, heure, hasard), `style` et par lui `comptes` (base), `rythme` (base, `chaine`), `redaction`
+  (vrai Claude par défaut), `champs` (importe `vinted`), `chaine` et `__main__` (gros, à découper petit à petit).
+- DEV4. LE CYCLE, un comportement à la fois : Yacine valide la règle en français → 🔴 un test qui échoue POUR LA BONNE RAISON (pas
+  « fonction introuvable ») → 🟢 le code minimal → 🔵 nettoyage, tests verts. Un test vert dès le départ ne prouve rien : casser la règle
+  exprès pour vérifier qu'il la protège. Pas de code qu'aucun test ne demande ; un test neuf ne se retouche pas pour passer. Une
+  vérification existante ne change que si Yacine change la règle.
+- DEV5. LE ROUGE NE VA JAMAIS EN PRODUCTION. Ce dossier part sur le serveur en quelques secondes : coder et tester dans une COPIE hors du
+  dossier, puis tout recopier d'un coup quand `outils/tests.sh` est vert, bot au repos, base sauvegardée si elle change.
+  Donc pas de commit « rouge » : un commit = une règle finie, avec ses tests. Envoi sur GitHub à la demande de Yacine.
+- DEV6. QUOI TESTER. Les règles et les actions, avec de faux Vinted, Shein, Telegram et Claude : rapide, sans internet. Les pages, elles, se
+  vérifient en vrai : vraies pages Shein (`tests/pages/`) et `pilote.vinted essai`, captures à l'appui, sans jamais publier.
+- DEV7. BUG : le reproduire pour de vrai → un test rouge qui le montre → corriger → vérifier dans le bot. Jamais au feeling.
+  Erreur prévue (page lente, prix refusé) = dite clairement à Yacine. Erreur imprévue = au journal ET visible, jamais avalée.
+  Restent des `except … : pass`, à revoir en passant : `gardien._ranger`, `redaction.relire`, `adspower.fermer`, `shein`, `__main__`.
+- DEV8. ÉCRIRE SIMPLE. Noms complets et en français ; un commentaire dit POURQUOI, pas quoi ; un objet agit lui-même au lieu qu'on lise ses
+  données pour décider à sa place ; ne pas toucher aux fichiers hors sujet. À la fin, dire à Yacine en trois phrases ce qui a été fait et
+  quel fichier lire. Une règle ne convient pas : le dire, ne pas la contourner.
+
 ## Boutique et références de compte
 - Vittoria vend uniquement des pantalons cargo et outdoor AMPLES pour femme, tailles M (voir Planning des comptes).
 - Un compte = un dossier `data/comptes/<nom>/` sur le serveur. Un nouveau compte ne touche jamais aux autres dossiers.
