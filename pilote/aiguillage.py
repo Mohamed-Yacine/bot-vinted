@@ -12,6 +12,7 @@ COMMANDES = {
     "reprends": "recommencer à envoyer les cartes",
     "tableau": "le lien du tableau de bord et les cartes",
     "tus": "ce que le bot a gardé pour lui",
+    "photo": "mettre un vêtement que tu as en main sur ton parquet",
     "prix": "la grille des prix actuelle",
     "fiches": "toutes les fiches, avec leur numéro",
     "stock": "le stock de chaque article",
@@ -131,3 +132,16 @@ def est_ok(texte):
     t = unicodedata.normalize("NFKD", texte).encode("ascii", "ignore").decode().casefold()
     t = re.sub(r"[^a-z ]", " ", t)
     return " ".join(t.split()) in MOTS_OK
+
+
+def photo_recue(message):
+    """L'identifiant de la photo d'un message Telegram (la plus grande version), envoyée en photo ou en fichier. Sinon None."""
+    if message.get("photo"):
+        return message["photo"][-1]["file_id"]
+    fichier = message.get("document") or {}
+    return fichier.get("file_id") if (fichier.get("mime_type") or "").startswith("image/") else None
+
+
+def est_parquet(legende):
+    """Légende « /parquet » : c'est le sol vide, pas un vêtement (règle DC4)."""
+    return (legende or "").strip().casefold().lstrip("/") == "parquet"

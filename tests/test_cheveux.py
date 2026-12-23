@@ -1,11 +1,28 @@
 """Règle CH1 (21/12/2026) : des cheveux qui font vrais. La ligne « Cheveux : … » de fiche.txt décrit ceux de la modèle ;
 elle passe avant les images jointes. Sans cette ligne, rien ne change."""
 import unittest
+from unittest import mock
 
 import test_studio_modele
 from test_studio_modele import studio
 
 LIGNE = "Cheveux : longs, châtain moyen, grandes boucles souples vers les pointes\n"
+
+
+REVEILLEES = []
+
+
+def setUpModule():
+    """Règle NM1 (Yacine, 23/12/2026) : plus de mannequin. Ces règles dorment ; elles restent testées allumées."""
+    for nom, valeur in (("MANNEQUIN", True), ("VUES_ANNONCE", ["face", "plat", "plat_dos"])):
+        p = mock.patch.object(studio, nom, valeur)
+        p.start()
+        REVEILLEES.append(p)
+
+
+def tearDownModule():
+    while REVEILLEES:
+        REVEILLEES.pop().stop()
 
 
 class TestCH1(test_studio_modele._Seance):

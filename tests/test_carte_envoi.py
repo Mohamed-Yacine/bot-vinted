@@ -31,7 +31,7 @@ class _Base(unittest.TestCase):
     def fiche(self, ident, statut="prete", achat=1000, url="https://fr.shein.com/FINJANI-Cargo-Pants-p-1.html", **plus):
         dossier = config.DATA / "articles" / ident
         (dossier / "photos").mkdir(parents=True)
-        for n in ("face.png", "plat.png"):
+        for n in ("plat.png", "plat_dos.png"):
             (dossier / "photos" / n).write_bytes(b"x")
         f = dict(id=ident, compte=COMPTE, url=url, titre="Pantalon cargo ample kaki M", description=DESCRIPTION,
                  taille="M / 38", couleur="vert kaki", matiere="95 % Polyester, 5 % Élasthanne", dossier=str(dossier),
@@ -260,7 +260,7 @@ class TestP8RienSansAccord(_Base):
     def test_photos_changees_apres_l_accord(self):
         carte_envoi.proposer(COMPTE, ID)
         self.valide()
-        (config.DATA / "articles" / ID / "photos" / "face.png").write_bytes(b"autre photo")
+        (config.DATA / "articles" / ID / "photos" / "plat.png").write_bytes(b"autre photo")
         self.assertEqual(self.partants(), [])
 
     def test_refusee_puis_redemandee(self):

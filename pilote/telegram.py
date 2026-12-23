@@ -29,6 +29,15 @@ class Telegram:
                     continue
                 raise
 
+    def telecharger(self, fichier_id, destination, delai=60):
+        """Une photo reçue. Son adresse contient le jeton : elle n'apparaît dans aucune erreur."""
+        chemin = self.appel("getFile", file_id=fichier_id)["file_path"]
+        try:
+            with urllib.request.urlopen("https://api.telegram.org/file/bot%s/%s" % (self._jeton, chemin), timeout=delai) as r:
+                Path(destination).write_bytes(r.read())
+        except OSError as e:
+            raise ErreurTelegram(getattr(e, "code", 0) or 0, "photo pas téléchargée (%s)" % type(e).__name__) from None
+
     def _appel(self, methode, photo, delai, params):
         if photo:
             limite = uuid.uuid4().hex

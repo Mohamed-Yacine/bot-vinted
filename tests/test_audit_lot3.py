@@ -8,6 +8,22 @@ import test_studio_modele
 from test_studio_modele import studio
 
 
+REVEILLEES = []
+
+
+def setUpModule():
+    """Règle NM1 (Yacine, 23/12/2026) : plus de mannequin. Ces règles dorment ; elles restent testées allumées."""
+    for nom, valeur in (("MANNEQUIN", True), ("VUES_ANNONCE", ["face", "plat", "plat_dos"])):
+        p = mock.patch.object(studio, nom, valeur)
+        p.start()
+        REVEILLEES.append(p)
+
+
+def tearDownModule():
+    while REVEILLEES:
+        REVEILLEES.pop().stop()
+
+
 class TestQuatreImagesMax(test_studio_modele._Seance):
     def seance(self, generateur, verdict=None):
         art = {"titre": "Cargo", "type": "bas", "controle": "cargo", "photos": [{"url": "u1", "angle": "face", "coloris_vendu": True}]}
@@ -105,7 +121,7 @@ class TestVueSurDemande(test_studio_modele._Seance):
             r = demande(verdict)
             self.assertEqual([p.stem for p in r["livrees"]], ["dos"] if verdict["conforme"] else [])
             repris = seance_photo.reprendre_studio(self.d)
-            self.assertEqual([p.stem for p in repris["livrees"]], ["face", "plat", "plat_dos"])   # l'annonce, sans le dos porté
+            self.assertEqual([p.stem for p in repris["livrees"]], ["plat", "plat_dos"])   # NM1 : l'annonce, sans aucune photo portée
         vues = [v["vue"] for v in json.loads((self.d / "studio.json").read_text())["vues"]]
         self.assertEqual(len(vues), len(set(vues)))
 

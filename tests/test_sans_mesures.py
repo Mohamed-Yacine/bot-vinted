@@ -76,16 +76,16 @@ class FauxStudio:
 
     def fabriquer(self, compte, dossier, refs, art, vues=None):
         self.vues = vues
-        face = dossier / "photos" / "face.png"
-        face.unlink()
+        plat = dossier / "photos" / "plat.png"
+        plat.unlink()
         if self.panne:
             raise OSError("Codex en panne")
         s = json.loads((dossier / "studio.json").read_text())
-        s["vues"][0] = {"vue": "face", "livree": self.reussit, "controle": "MODÈLE : téléphone géant"}
+        s["vues"][0] = {"vue": "plat", "livree": self.reussit, "controle": "MODÈLE : téléphone géant"}
         (dossier / "studio.json").write_text(json.dumps(s))
         if self.reussit:
-            face.write_bytes(b"neuve")
-        return {"livrees": [face] if self.reussit else [], "journal": [s["vues"][0]], "non_faites": [], "generees": 1, "cout": 0}
+            plat.write_bytes(b"neuve")
+        return {"livrees": [plat] if self.reussit else [], "journal": [s["vues"][0]], "non_faites": [], "generees": 1, "cout": 0}
 
     def planche(self, photos, sortie):
         self.montrees = [p.stem for p in photos]
@@ -104,7 +104,7 @@ class TestRF1(unittest.TestCase):
             (self.d / "photos" / (v + ".png")).write_bytes(b"vieille")
         (self.d / "fournisseur" / "1_face.jpg").write_bytes(b"x")
         (self.d / "article.json").write_text("{}")
-        (self.d / "studio.json").write_text(json.dumps({"vues": [{"vue": v, "livree": True, "controle": "ok"} for v in ("face", "plat", "plat_dos")]}))
+        (self.d / "studio.json").write_text(json.dumps({"vues": [{"vue": v, "livree": True, "controle": "ok"} for v in ("plat", "face", "plat_dos")]}))
         depot_fiches.enregistrer(dict(FICHE_C, id=self.id, compte="rf", dossier=str(self.d), statut="prete"))
         avant = boutique.studio_du_jour()["articles"]
         with mock.patch.object(seance_photo, "controle_final", return_value=final or {"conforme": True, "couleur_ok": True, "raison": ""}):
@@ -116,8 +116,8 @@ class TestRF1(unittest.TestCase):
     def test_reussie(self):
         s = FauxStudio()
         f = self.refaire(s)
-        self.assertEqual((f["statut"], s.vues, s.montrees, self.comptees), ("prete", ["face"], ["face", "plat", "plat_dos"], 1))
-        self.assertEqual((self.d / "photos/face.png").read_bytes(), b"neuve")
+        self.assertEqual((f["statut"], s.vues, s.montrees, self.comptees), ("prete", ["plat"], ["plat", "plat_dos"], 1))
+        self.assertEqual((self.d / "photos/plat.png").read_bytes(), b"neuve")
         self.assertTrue(self.messages[-1][1])                        # la planche est envoyée
 
     def test_ratee_la_fiche_repasse_en_doute(self):
@@ -131,7 +131,7 @@ class TestRF1(unittest.TestCase):
     def test_panne_mauvaise_photo_jamais_prete(self):
         f = self.refaire(FauxStudio(panne=True))
         self.assertEqual(f["statut"], "doute")                       # l'ancienne photo est remise, mais pas « prête »
-        self.assertEqual((self.d / "photos/face.png").read_bytes(), b"vieille")
+        self.assertEqual((self.d / "photos/plat.png").read_bytes(), b"vieille")
 
 
 if __name__ == "__main__":

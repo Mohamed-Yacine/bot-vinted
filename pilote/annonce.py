@@ -112,8 +112,8 @@ class Annonce:
         p = []
         if not self.photos:
             p.append("aucune photo")
-        elif not any(str(f).endswith("face.png") for f in self.photos):
-            p.append("pas de photo portée de face (règle A1)")
+        elif not any(str(f).endswith("plat.png") for f in self.photos):
+            p.append("pas de photo à plat de face (règle A1)")
         if not self.titre.strip():
             p.append("titre vide")
         if not self.couleur:

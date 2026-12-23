@@ -34,6 +34,12 @@ def cmd_tus(nom):
         boutique.jour(l["le"], "%H:%M"), l["texte"].replace("\n", " ")[:120], l["raison"]) for l in lignes)
 
 
+def cmd_photo(nom):
+    return ("📸 Envoie-moi la photo du vêtement : je le pose sur ton parquet, sans le modifier.\n"
+            "• En entier, bien à plat, rien autour.\n• Foncé sur un fond clair, ou clair sur un fond foncé.\n"
+            "Pour changer le sol : une photo du parquet vide, avec la légende /parquet.")
+
+
 def cmd_prix(nom):
     return prix.texte_grille(depot_prix.grille())
 

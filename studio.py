@@ -45,7 +45,8 @@ VUES = {
 }
 # Règle A1 (vérité terrain d'Adnene, 21/12/2026) : l'annonce = portée de face + à plat de face + à plat de dos.
 # Règle A2 : les autres vues (dos, profil, détail portés) ne sont faites que sur demande (argument `vues`).
-VUES_ANNONCE = ["face", "plat", "plat_dos"]
+VUES_ANNONCE = ["plat", "plat_dos"]
+MANNEQUIN = False           # règle NM1 (Yacine, 23/12/2026) : plus aucune photo portée fabriquée
 
 AMATEUR = (
     "Photo prise au téléphone par la vendeuse elle-même dans sa chambre, pour une annonce Vinted. "
@@ -434,6 +435,8 @@ def fabriquer(nom, dossier, refs, art, vues=None):
     inconnues = [v for v in vues if v not in ANGLE_DE_VUE]
     if inconnues:
         raise Ecarte("Vue inconnue : %s (vues possibles : %s)." % (", ".join(inconnues), ", ".join(ANGLE_DE_VUE)))
+    if not MANNEQUIN and set(vues) & set(VUES_PORTEES):
+        raise Ecarte("Pas de mannequin : les photos portées ne sont plus fabriquées (règle NM1).")
     claude = trouver_claude()
     if not claude:
         raise Ecarte("Claude introuvable : aucune photo ne peut être contrôlée, donc rien n'est fabriqué (verrou b).")

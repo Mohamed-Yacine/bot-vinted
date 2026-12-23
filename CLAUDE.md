@@ -69,13 +69,13 @@ Le jour où Vinted change sa page, aucune règle ne bouge ; le jour où Yacine c
     `redaction_eden`, `calendrier` (jour et heure de Paris).
   - Actions (ce que Yacine demande) : `chaine` (chercher), `seance_photo` (photos d'une fiche), `carte_fiche` (carte d'une fiche en doute),
     `carte_envoi` (contrôler), `publication` et `publieur` (publier), `controle_prix`, `recalage` (rythme des prix), `stock` (retrouver
-    une fiche), `ordres` (réponse à chaque commande tapée).
+    une fiche), `photo_produit` (/photo), `ordres` (réponse à chaque commande tapée).
   - Entrée : `telegram`, `aiguillage`, `__main__`, `guichet_cartes` (cartes et boutons), `courrier` (alertes, bilan du soir), `tableau`.
     Ils transmettent et affichent, ils ne décident d'aucune règle.
   - Mémoire : `base`, `depot_prix` et `depot_fiches` (seuls à écrire les prix et les fiches, avec `publieur` au moment du clic : vérifié par
     les tests), `memoire_rythme`, `visites_shein`, `cartes`, `alertes`, `boutique`.
   - Technique : `vinted`, `gardien`, `shein`, `verifications`, `adspower`, `claude`, `envoi`, `verrou`, `brancher`, `correcteur`,
-    `surveillance` (santé du serveur), et `studio.py`. Réglages : `config`.
+    `surveillance` (santé du serveur), `detourage` et `decor` (images), et `studio.py`. Réglages : `config`.
 - DEV2. SENS UNIQUE. Une règle n'appelle jamais une page, Telegram, Claude NI LA BASE ; l'heure et le hasard lui sont donnés aussi.
   `tests/test_architecture.py` le vérifie tout seul : un fichier de règles nouveau s'ajoute à sa liste `RANGES`, on n'en enlève jamais.
   Exemples à copier : `prix.ArticlePrix` (règles) et `depot_prix` (base), `limites_shein` et `visites_shein`,
@@ -97,6 +97,20 @@ Le jour où Vinted change sa page, aucune règle ne bouge ; le jour où Yacine c
 - DEV8. ÉCRIRE SIMPLE. Noms complets et en français ; un commentaire dit POURQUOI, pas quoi ; un objet agit lui-même au lieu qu'on lise ses
   données pour décider à sa place ; ne pas toucher aux fichiers hors sujet. À la fin, dire à Yacine en trois phrases ce qui a été fait et
   quel fichier lire. Une règle ne convient pas : le dire, ne pas la contourner.
+
+## Règles depuis le blocage du compte de Vittoria (Yacine, 23/12/2026)
+- Publication COUPÉE. `vittoria_nike` est bloqué définitivement par Vinted : ne plus jamais ouvrir ce compte avec le bot.
+  La recherche Shein, les fiches et leur contrôle sur Telegram continuent, sans publier.
+- NM1 FAIT (tests : `test_studio_annonce.py`, `test_audit_lot2.py`). PAS DE MANNEQUIN : aucune photo portée fabriquée, même sur demande
+  (`studio.MANNEQUIN = False`). L'annonce = à plat de face + à plat de dos ; une ancienne `face.png` n'est plus jamais reprise. Les règles
+  sur la modèle (PH1 à PH4, CH1, B3, H1, EH4, EH5) dorment.
+- NM2 (consigne, pas du code). Les 3 premiers articles de chaque mois sont faits À LA MAIN par Yacine : vêtements qu'il a achetés et qu'il a en main.
+- DC1–DC5 FAIT (tests : `tests/test_photo_produit.py`). `/photo` : un vêtement que Yacine ou Adnene a en main revient sur SON parquet.
+  DC1. Le vêtement n'est jamais modifié ni redessiné (aucun générateur d'images) : détouré, recadré, posé sur une vraie photo du sol.
+  DC2. Coupé par le bord de la photo : le bot dit de quel côté. DC3. Détourage raté : un conseil, jamais une photo moche ; grand vide au milieu (blanc sur blanc) : il prévient.
+  DC4. Photo du sol vide avec la légende « /parquet » = nouveau décor (`data/decor/parquet.jpg`).
+  DC5. Toute photo reçue d'un membre est traitée, une à la fois. Rien n'est publié.
+  Sur le serveur : `onnxruntime` et `data/modeles/isnet-general-use.onnx` (pas sur GitHub).
 
 ## Boutique et références de compte
 - Vittoria vend uniquement des pantalons cargo et outdoor AMPLES pour femme, tailles M (voir Planning des comptes).
@@ -179,7 +193,7 @@ Le jour où Vinted change sa page, aucune règle ne bouge ; le jour où Yacine c
   téléphone à l'opposé : impossible pour une fille seule — choix de Yacine d'après la photo du Coolane), détail (poche tenue à la main),
   à plat sur parquet.jpg du compte (pantalon seul, ni pied ni main).
 - RÈGLES A1–A6 (21/12/2026, vérité terrain d'Adnene : ça part plus vite ; tests : `tests/test_studio_annonce.py`) :
-  A1. L'annonce = 3 photos : portée de face (chambre, miroir), à plat de face, à plat de dos (`VUES_ANNONCE`).
+  A1. L'annonce = 2 photos : à plat de face, à plat de dos (`VUES_ANNONCE` ; la photo portée est supprimée par NM1).
   A2. Dos, profil et détail portés : seulement SUR DEMANDE (`fabriquer(..., vues=[...])`), jamais d'avance.
   A3. À plat de dos seulement si le fournisseur a une photo de dos (verrou a).
   A4. À plat sur le parquet de la chambre (pas de tapis), portrait 3:4 pour toutes les photos.
@@ -394,7 +408,7 @@ R1. (abandonnée le 21/12/2026 par Yacine) On garde la chambre d'origine : devan
   AC3. La carte montre en haut « 💶 PRIX SUR VINTED », puis achat, plancher et marge. ✏️ « prix 35 » le change (jamais sous le plancher).
 - DS2 (21/12/2026 au soir ; tests : `tests/test_sans_mesures.py`) : AUCUNE mesure en cm dans l'annonce, Yacine les donne en
   message ; elles restent dans la fiche et sur la carte Telegram (📏). `redaction.sans_mesures`.
-- RF1. `python -m pilote.chaine refaire <compte> <article>…` refait seulement la photo portée ; ratée = fiche en doute.
+- RF1. `python -m pilote.chaine refaire <compte> <article>…` refait seulement la photo à plat de face ; ratée = fiche en doute.
   `python -m pilote.chaine regles <compte>` remet les annonces prêtes aux règles d'écriture.
 - DS3. Polyester majoritaire : après la composition, ses vraies qualités, « fluide, légère, solide et qui sèche vite » (« solide et
   qui sèche vite » si jean, épais ou doublé). La composition elle-même est toujours écrite (AC1).

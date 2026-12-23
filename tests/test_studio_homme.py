@@ -19,6 +19,22 @@ ANGLES = {a: R / a for a in ("face", "profil", "dos", "detail")}
 FEMININ = re.compile(r"\b(elle|femme|vendeuse|féminine|la modèle|seule qui|tournée de|débardeur|baskets)\b", re.I)
 
 
+REVEILLEES = []
+
+
+def setUpModule():
+    """Règle NM1 (Yacine, 23/12/2026) : plus de mannequin. Ces règles dorment ; elles restent testées allumées."""
+    for nom, valeur in (("MANNEQUIN", True), ("VUES_ANNONCE", ["face", "plat", "plat_dos"])):
+        p = mock.patch.object(studio, nom, valeur)
+        p.start()
+        REVEILLEES.append(p)
+
+
+def tearDownModule():
+    while REVEILLEES:
+        REVEILLEES.pop().stop()
+
+
 def consigne(vue, cle="1", homme=True):
     return studio.images_de_vue(vue, R, ANGLES, "pantalon", "chemise noire", "derbies noires", R / "f.png", cle=cle,
                                 cheveux="noirs", **({"homme": True} if homme else {}))[0]

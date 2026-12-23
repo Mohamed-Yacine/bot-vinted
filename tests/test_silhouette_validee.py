@@ -2,10 +2,27 @@
 references/silhouette.png, elle donne la silhouette au générateur (dernière image) ET au contrôle de la modèle.
 Sans ce fichier, tout marche comme avant."""
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import test_studio_modele
 from test_studio_modele import studio
+
+
+REVEILLEES = []
+
+
+def setUpModule():
+    """Règle NM1 (Yacine, 23/12/2026) : plus de mannequin. Ces règles dorment ; elles restent testées allumées."""
+    for nom, valeur in (("MANNEQUIN", True), ("VUES_ANNONCE", ["face", "plat", "plat_dos"])):
+        p = mock.patch.object(studio, nom, valeur)
+        p.start()
+        REVEILLEES.append(p)
+
+
+def tearDownModule():
+    while REVEILLEES:
+        REVEILLEES.pop().stop()
 
 
 class TestPH4(test_studio_modele._Seance):

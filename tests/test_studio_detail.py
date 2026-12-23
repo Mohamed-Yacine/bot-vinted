@@ -17,6 +17,22 @@ sys.path.insert(0, str(RACINE))
 import studio  # noqa: E402
 
 
+REVEILLEES = []
+
+
+def setUpModule():
+    """Règle NM1 (Yacine, 23/12/2026) : plus de mannequin. Ces règles dorment ; elles restent testées allumées."""
+    for nom, valeur in (("MANNEQUIN", True), ("VUES_ANNONCE", ["face", "plat", "plat_dos"])):
+        p = mock.patch.object(studio, nom, valeur)
+        p.start()
+        REVEILLEES.append(p)
+
+
+def tearDownModule():
+    while REVEILLEES:
+        REVEILLEES.pop().stop()
+
+
 class _Dossier(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

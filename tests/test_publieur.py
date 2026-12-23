@@ -146,7 +146,7 @@ class TestRienNePart(_Base):
         """La dernière vérification, juste avant le clic."""
         for nom, change in (("coupée", publication.couper), ("stock", lambda: stock.fixer(C, ID, 0)),
                             ("compte arrêté", lambda: boutique.arreter_compte(C, "x")),
-                            ("photo changée", lambda: (config.DATA / "articles" / ID / "photos" / "face.png").write_bytes(b"z")),
+                            ("photo changée", lambda: (config.DATA / "articles" / ID / "photos" / "plat.png").write_bytes(b"z")),
                             ("trop tard", lambda: setattr(self.permis, "return_value", (False, 1, "nuit")))):
             with self.subTest(nom):
                 self.setUp()

@@ -2,13 +2,14 @@
 import logging
 import os
 import sys
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from logging.handlers import RotatingFileHandler
 
-from . import aiguillage, alertes, base, boutique, carte_envoi, cartes, chaine, claude, comptes, config, correcteur, courrier, gardien, \
-    guichet_cartes, ordres, publication, publieur, recalage, surveillance, verifications
+from . import aiguillage, alertes, base, boutique, carte_envoi, cartes, chaine, claude, comptes, config, correcteur, courrier, decor, detourage, \
+    gardien, guichet_cartes, ordres, photo_produit, publication, publieur, recalage, surveillance, verifications
 from .envoi import envoyer
 from .telegram import ErreurTelegram, Telegram
 
@@ -78,8 +79,11 @@ class Pilote:
         if not moi:
             journal.warning("IGNORÉ : message d'un inconnu (chat %s, auteur %s)", chat["id"], auteur.get("id"))
             return
+        photo = aiguillage.photo_recue(m)
+        if photo:
+            return self._lancer("photos", self._photo, chat["id"], photo, aiguillage.est_parquet(m.get("caption")))
         if not texte:
-            self.dire(chat["id"], "Je ne sais lire que le texte pour l'instant (pas les photos ni les vocaux).")
+            self.dire(chat["id"], "Je ne sais lire que le texte et les photos pour l'instant (pas les vocaux ni les vidéos).")
             return
         commande = aiguillage.commande(texte)
         if mots[0] == "/start":
@@ -234,6 +238,24 @@ class Pilote:
         }.get(reponse, "⏳ Noté, je relis la page dans quelques secondes."))
 
     # --- Claude -----------------------------------------------------------
+    def _photo(self, chat_id, fichier_id, est_le_sol):
+        """Règles DC1 à DC5 : une photo reçue revient sur le parquet. Rien n'est publié."""
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                recue = os.path.join(d, "recue")
+                self.tg.telecharger(fichier_id, recue)
+                if est_le_sol:
+                    photo_produit.changer_sol(recue)
+                    return self.dire(chat_id, "✅ Nouveau parquet enregistré. Les prochaines photos seront dessus.")
+                self.dire(chat_id, "👍 Reçue, je la prépare…")
+                fichier, texte = photo_produit.mettre_en_scene(recue)
+            self.dire(chat_id, texte, photo=str(fichier))
+        except decor.PhotoARefaire as e:
+            self.dire(chat_id, "📷 Photo à refaire : %s." % e)
+        except (detourage.ErreurDetourage, ErreurTelegram) as e:
+            journal.error("photo reçue : %s", e)
+            self.dire(chat_id, "❌ Je n'ai pas pu préparer cette photo. Renvoie-la dans une minute.")
+
     def _claude(self, nom, chat_id, texte):
         try:
             self.tg.appel("sendChatAction", chat_id=chat_id, action="typing")

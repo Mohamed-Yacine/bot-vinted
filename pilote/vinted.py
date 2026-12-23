@@ -450,10 +450,10 @@ def trouver_fiche(compte, ref):
 
 
 def photos_de(fiche):
-    """Les photos de l'annonce, dans l'ordre A1 : portée de face, à plat de face, à plat de dos."""
+    """Les photos de l'annonce, dans l'ordre A1 : à plat de face, à plat de dos (règle NM1 : jamais de photo portée)."""
     from pathlib import Path
     d = Path(fiche.get("dossier") or "") / "photos"
-    return [d / n for n in ("face.png", "plat.png", "plat_dos.png") if (d / n).is_file()]
+    return [d / n for n in ("plat.png", "plat_dos.png") if (d / n).is_file()]
 
 
 def remplir(page, a, garde):

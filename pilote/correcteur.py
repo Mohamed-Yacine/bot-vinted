@@ -23,7 +23,8 @@ PROTEGES = {"pilote/alertes.py", "pilote/envoi.py", "pilote/correcteur.py", "pil
             "pilote/publieur.py", "pilote/publication.py", "pilote/carte_envoi.py", "pilote/champs.py", "pilote/gardien.py",
             "pilote/rythme.py", "pilote/stock.py", "pilote/vinted.py", "pilote/controle_prix.py", "pilote/prix.py",
             "pilote/depot_prix.py", "pilote/recalage.py", "pilote/memoire_rythme.py",
-            "pilote/depot_fiches.py", "pilote/visites_shein.py", "pilote/limites_shein.py", "pilote/calendrier.py"}
+            "pilote/depot_fiches.py", "pilote/visites_shein.py", "pilote/limites_shein.py", "pilote/calendrier.py",
+            "pilote/decor.py", "pilote/photo_produit.py"}
 VERDICTS = {"faux_echec": "Fausse alerte", "hors_code": "Le code n'est pas en cause", "corrige": "Corrigé dans le code",
             "non_trouve": "Cause non trouvée"}
 

@@ -1,5 +1,7 @@
 """Audit du 21/12/2026, lot 2 : « neuf », les marques et la relecture du formulaire Vinted."""
+import tempfile
 import unittest
+from pathlib import Path
 
 import test_pilote  # noqa: F401
 from pilote import annonce, depot_prix, redaction, vinted
@@ -75,8 +77,17 @@ class TestRelectureStricte(unittest.TestCase):
 
 
 class TestAnnonce(unittest.TestCase):
-    def test_photo_portee_obligatoire(self):
-        self.assertTrue(any("portée" in p for p in annonce.depuis_fiche(FICHE_A, 3090, ["/p/plat.png"]).problemes()))
+    def test_photo_a_plat_obligatoire(self):
+        """Règle A1 changée par NM1 (Yacine, 23/12/2026) : à plat, plus jamais portée."""
+        self.assertTrue(any("à plat" in p for p in annonce.depuis_fiche(FICHE_A, 3090, ["/p/face.png"]).problemes()))
+        self.assertFalse(any("photo" in p for p in annonce.depuis_fiche(FICHE_A, 3090, ["/p/plat.png"]).problemes()))
+
+    def test_nm1_une_ancienne_photo_portee_n_est_jamais_reprise(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "photos").mkdir()
+            for n in ("face.png", "plat.png", "plat_dos.png"):
+                (Path(d) / "photos" / n).write_bytes(b"x")
+            self.assertEqual([p.name for p in vinted.photos_de({"dossier": d})], ["plat.png", "plat_dos.png"])
 
     def test_jean_dans_la_description_ne_change_pas_la_categorie(self):
         f = dict(FICHE_A, description="Plus léger qu'un jean, en très bon état.")

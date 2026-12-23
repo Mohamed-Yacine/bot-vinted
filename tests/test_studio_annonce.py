@@ -1,6 +1,6 @@
 """Règles A1 à A6 (validées par Yacine le 21/12/2026, d'après la vérité terrain d'Adnene : ça part plus vite).
 
-  A1. Une annonce = 3 photos : portée de face (chambre), à plat de face, à plat de dos.
+  A1. Une annonce = 2 photos : à plat de face, à plat de dos (NM1, 23/12/2026 : plus de photo portée).
   A2. Les vues portées de dos et de profil (et le détail) ne sont plus faites d'avance : seulement sur demande.
   A3. La photo à plat de dos n'est faite que si le fournisseur a une photo de dos (verrou a).
   A4. Les photos à plat restent sur le parquet de la chambre (pas de tapis), format portrait 3:4.
@@ -63,12 +63,20 @@ class _Seance(unittest.TestCase):
 
 
 class TestA1A2AnnonceParDefaut(_Seance):
-    def test_trois_photos_seulement(self):
+    def test_deux_photos_sans_mannequin(self):
         r = self.lancer(["face", "dos", "profil", "detail"])
-        self.assertEqual(sorted(self.generees), ["face", "plat", "plat_dos"])
-        self.assertEqual([p.name for p in r["livrees"]], ["face.png", "plat.png", "plat_dos.png"])
+        self.assertEqual(sorted(self.generees), ["plat", "plat_dos"])
+        self.assertEqual([p.name for p in r["livrees"]], ["plat.png", "plat_dos.png"])
         self.assertFalse(any("profil" in n or n.startswith("dos") for n in r["non_faites"]))   # pas « non faite » : pas demandée
 
+    def test_nm1_jamais_de_photo_portee_meme_sur_demande(self):
+        for vue in studio.VUES_PORTEES:
+            with self.assertRaises(studio.Ecarte):
+                self.lancer(["face", "dos", "profil", "detail"], vues=[vue])
+            self.assertEqual(self.generees, {})
+
+    @mock.patch.object(studio, "MANNEQUIN", True)                      # en sommeil depuis NM1
+    @mock.patch.object(studio, "VUES_ANNONCE", ["face", "plat"])
     def test_a2_sur_demande(self):
         self.lancer(["face", "dos"])                                   # séance de l'annonce : la face existe
         self.lancer(["face", "dos"], vues=["dos"])                     # plus tard, une acheteuse demande le dos
@@ -84,7 +92,7 @@ class TestA1A2AnnonceParDefaut(_Seance):
 class TestA3SansDos(_Seance):
     def test_pas_de_plat_dos(self):
         r = self.lancer(["face", "profil"])
-        self.assertEqual(sorted(self.generees), ["face", "plat"])
+        self.assertEqual(sorted(self.generees), ["plat"])
         self.assertTrue(any(n.startswith("plat_dos") and "pas de photo dos" in n for n in r["non_faites"]))
 
 

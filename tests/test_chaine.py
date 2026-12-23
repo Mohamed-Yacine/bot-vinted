@@ -227,9 +227,9 @@ class TestValidation(unittest.TestCase):
         self.assertEqual(f["statut"], "doute")
         self.assertIn("couleur", cartes.lire(f["carte"])["texte"])
 
-    def test_pas_de_face_doute(self):
+    def test_pas_de_photo_a_plat_doute(self):
         f, _, _ = self.lancer(self.fiche(), {"conforme": True, "couleur_ok": True, "raison": ""},
-                              studio=FauxStudio(("plat",)))
+                              studio=FauxStudio(("plat_dos",)))
         self.assertEqual(f["statut"], "doute")
 
     def test_claude_ne_repond_pas_doute(self):

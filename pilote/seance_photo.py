@@ -68,7 +68,7 @@ def reprendre_studio(dossier):
     except (OSError, ValueError):
         return None
     livrees = [dossier / "photos" / ("%s.png" % j["vue"]) for j in r.get("vues", [])
-               if j.get("livree") and j["vue"] in ("face", "plat", "plat_dos")]      # l'annonce (règle A1)
+               if j.get("livree") and j["vue"] in ("plat", "plat_dos")]      # l'annonce (règle A1)
     livrees = [p for p in livrees if p.is_file()]
     if not livrees:
         return None
@@ -92,7 +92,7 @@ def planche_et_controle(f, dossier, livrees, studio_mod):
 
 
 def refaire_photo(compte, ident, repondre, studio_mod=None):
-    """Règle RF1 : refait SEULEMENT la photo portée de face. Ratée ou en panne : la fiche repasse en doute."""
+    """Règle RF1 : refait SEULEMENT la photo à plat de face. Ratée ou en panne : la fiche repasse en doute."""
     if studio_mod is None:
         sys.path.insert(0, str(config.DOSSIER))
         import studio as studio_mod
@@ -101,17 +101,17 @@ def refaire_photo(compte, ident, repondre, studio_mod=None):
         repondre("❌ « %s » : photo non refaite, la fiche est « %s »." % (f["titre"], f["statut"]))
         return f["statut"]
     dossier = depot_fiches.dossier_article(compte, ident)
-    face = dossier / "photos" / "face.png"
+    face = dossier / "photos" / "plat.png"
     avant = face.read_bytes() if face.is_file() else None
     try:
         r = studio_mod.fabriquer(compte, dossier, config.DATA / "comptes" / compte / "references",
-                                 json.loads((dossier / "article.json").read_text()), vues=["face"])
+                                 json.loads((dossier / "article.json").read_text()), vues=["plat"])
         boutique.noter_studio(len(r["livrees"]), r["cout"])
-        doutes = [] if r["livrees"] else ["photo portée refusée : %s" % r["journal"][0]["controle"]]
+        doutes = [] if r["livrees"] else ["photo à plat refusée : %s" % r["journal"][0]["controle"]]
     except Exception as e:
         if avant and not face.is_file():
             face.write_bytes(avant)
-        doutes = ["photo portée à refaire, séance arrêtée (%s: %s)" % (type(e).__name__, e)]
+        doutes = ["photo à plat à refaire, séance arrêtée (%s: %s)" % (type(e).__name__, e)]
     planche, repris = None, reprendre_studio(dossier)
     if repris:
         planche, soucis = planche_et_controle(f, dossier, repris["livrees"], studio_mod)
@@ -121,9 +121,9 @@ def refaire_photo(compte, ident, repondre, studio_mod=None):
         f["carte"] = carte_fiche.carte_doute(f, carte_fiche.texte_fiche(f), photo=str(planche) if planche else None)
     depot_fiches.changer(compte, ident, statut=f["statut"], doute=f["doute"], carte=f["carte"])
     if doutes:
-        repondre("⚠️ Photo portée à revoir pour « %s » : carte n°%d envoyée." % (f["titre"], f["carte"]))
+        repondre("⚠️ Photo à plat à revoir pour « %s » : carte n°%d envoyée." % (f["titre"], f["carte"]))
     else:
-        repondre("✅ Photo portée refaite et contrôlée (rien n'est publié) :\n\n" + carte_fiche.texte_fiche(f), photo=str(planche))
+        repondre("✅ Photo à plat refaite et contrôlée (rien n'est publié) :\n\n" + carte_fiche.texte_fiche(f), photo=str(planche))
     return f["statut"]
 
 
@@ -157,9 +157,9 @@ def photos_et_validation(f, compte, studio_mod=None):
         if resultat.get("generees", 1):                  # une séance reprise n'a rien coûté : pas comptée
             boutique.noter_studio(len(resultat["livrees"]), resultat["cout"])
         noms = [p.stem for p in resultat["livrees"]]
-        if "face" not in noms:
-            pourquoi = next((j["controle"] for j in resultat["journal"] if j.get("vue") == "face"), "")
-            doutes.append("pas de photo de face contrôlée%s" % (" (%s)" % pourquoi[:200] if pourquoi else ""))
+        if "plat" not in noms:
+            pourquoi = next((j["controle"] for j in resultat["journal"] if j.get("vue") == "plat"), "")
+            doutes.append("pas de photo à plat contrôlée%s" % (" (%s)" % pourquoi[:200] if pourquoi else ""))
         if any("n'a pas répondu" in j["controle"] for j in resultat["journal"]):
             doutes.append("une photo n'a pas pu être contrôlée")
         if resultat["livrees"]:

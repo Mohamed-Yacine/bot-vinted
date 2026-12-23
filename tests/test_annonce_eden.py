@@ -80,7 +80,7 @@ class TestCategorieHomme(unittest.TestCase):
         self.assertEqual(annonce.chemin_categorie(fiche("vittoria_nike"))[0], "Femmes")
 
     def test_annonce_complete(self):
-        a = annonce.depuis_fiche(fiche(), 3590, ["/p/face.png"])
+        a = annonce.depuis_fiche(fiche(), 3590, ["/p/plat.png"])
         self.assertEqual((a.taille, a.couleur, a.materiau, a.marque, a.problemes()), ("M", "Noir", None, "Sans marque", []))
 
     def test_correction_de_la_carte(self):

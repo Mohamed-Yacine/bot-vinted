@@ -1,2 +1,3 @@
 pillow==11.3.0
 playwright>=1.40  # serveur seulement (recherche Shein)
+onnxruntime  # serveur seulement (détourage des photos, avec numpy)
