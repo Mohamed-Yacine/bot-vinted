@@ -16,8 +16,7 @@ from unittest import mock
 import test_pilote
 import test_publieur
 from test_publieur import C, ID, YACINE
-from pilote import aiguillage, annonce, base, boutique, carte_envoi, cartes, chaine, config, controle_prix, gardien, prix, \
-    publication, publieur, rythme, stock, vinted
+from pilote import aiguillage, annonce, base, boutique, carte_envoi, cartes, chaine, config, controle_prix, depot_prix, gardien, memoire_rythme, publication, publieur, seance_photo, stock, vinted
 
 DOUTE = publieur.Resultat("incertain", None, "", "rien vu")
 
@@ -51,8 +50,8 @@ class TestC2(test_publieur._Base):
         self.p_.tour()
 
     def test_le_doute_compte_dans_la_rampe_et_l_ecart(self):
-        self.assertEqual(rythme.Rythme(C).publiees_aujourdhui(time.time() + 1), 1)
-        self.assertGreater(float(base.lire(rythme.CLE % C)), time.time() + 44 * 60)
+        self.assertEqual(memoire_rythme.rythme_de(C).publiees_aujourdhui(time.time() + 1), 1)
+        self.assertGreater(float(base.lire(memoire_rythme.CLE % C)), time.time() + 44 * 60)
         self.assertEqual(chaine.permises(C, time.time() + 86400), 2)
 
     def test_compte_ok_attend_la_reponse(self):
@@ -92,7 +91,7 @@ class TestC3(test_publieur._Base):
     def test_refaire_la_photo_refuse_un_article_en_ligne(self):
         self.p_.tour()
         studio_ = mock.Mock()
-        chaine.refaire_photo(C, ID, lambda *a, **k: None, studio_mod=studio_)
+        seance_photo.refaire_photo(C, ID, lambda *a, **k: None, studio_mod=studio_)
         studio_.fabriquer.assert_not_called()
         self.assertEqual(self.fiche_()["statut"], "en_ligne")
 
@@ -167,7 +166,7 @@ class TestImportants(test_publieur._Base):
         self.assertTrue(publication.a_envoyer(C))
         self.ecrit(YACINE, "prix %s 35" % ID)
         self.assertEqual(publication.a_envoyer(C), [])
-        self.assertEqual(prix.article(ID)["prix"], 3500)
+        self.assertEqual(depot_prix.article(ID)["prix"], 3500)
         n = carte_envoi.proposer(C, ID)
         self.assertIn("Prix : 35,00 €", cartes.lire(n)["texte"])
 
@@ -209,7 +208,7 @@ class TestMineurs(test_publieur._Base):
     def test_numero_deja_connu_compte_quand_meme(self):
         boutique.annonce_publiee("777", C, "vieille", 100, publiee_le=time.time() - 9 * 86400)
         self.p_.tour()
-        self.assertEqual(rythme.Rythme(C).publiees_aujourdhui(time.time() + 1), 1)
+        self.assertEqual(memoire_rythme.rythme_de(C).publiees_aujourdhui(time.time() + 1), 1)
 
     def test_deux_arrets_differents_previennent_deux_fois(self):
         for _ in range(2):
@@ -236,7 +235,7 @@ class TestGardeFous(test_publieur._Base):
     def test_echec_suivi_d_un_ecart(self):
         self.ecarts = ["x"]
         self.p_.tour()
-        self.assertGreater(float(base.lire(rythme.CLE % C)), time.time() + 44 * 60)
+        self.assertGreater(float(base.lire(memoire_rythme.CLE % C)), time.time() + 44 * 60)
 
     def test_pas_en_ligne_mise_de_cote(self):
         self.resultat = DOUTE
@@ -245,9 +244,9 @@ class TestGardeFous(test_publieur._Base):
         self.assertTrue(publication.de_cote(C, ID))
 
     def test_attendre_ne_raccourcit_jamais(self):
-        r = rythme.Rythme(C)
+        r = memoire_rythme.rythme_de(C)
         r.attendre(5000.0), r.attendre(100.0)
-        self.assertEqual(float(base.lire(rythme.CLE % C)), 5000.0)
+        self.assertEqual(float(base.lire(memoire_rythme.CLE % C)), 5000.0)
 
     def test_un_seul_tour_a_la_fois(self):
         self.p._publie = True

@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from test_pilote import ADNENE, INTRUS, YACINE, FauxClaude, FauxTelegram
-from pilote import alertes, base, boutique, config, correcteur, envoi, tableau
+from pilote import alertes, base, boutique, config, correcteur, envoi, ordres, tableau
 from pilote.__main__ import Pilote
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -87,7 +87,7 @@ class Alertes(Base):
         self.assertFalse(alertes.signaler("lancement", "Je lance la publication"))
         self.assertIsNone(envoi.envoyer(self.tg, YACINE, "c'est fait", "info"))
         self.assertEqual(self.recus(), [])
-        self.p._commande("tus", "yacine", YACINE)
+        self.p.dire(YACINE, ordres.commande("tus", "yacine"))
         self.assertIn("Je lance la publication", self.tg.textes(YACINE)[-1])
 
     def test_pause_ne_bloque_pas_les_alertes(self):

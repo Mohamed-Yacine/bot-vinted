@@ -17,7 +17,7 @@ from unittest import mock
 from zoneinfo import ZoneInfo
 
 import test_pilote  # noqa: F401
-from pilote import base, boutique, chaine, config, controle_prix, prix, shein, verrou
+from pilote import base, boutique, config, controle_prix, depot_prix, shein, verrou, visites_shein
 
 
 def heure(h, m=0):
@@ -69,25 +69,25 @@ class TestVerrou(_Neuf):
 
 class TestRythme(_Neuf):
     def test_une_visite_par_heure_dans_les_deux_sens(self):
-        chaine.noter_recherche(heure(10))
-        self.assertFalse(chaine.visite_permise(heure(10, 30))[0])
-        self.assertTrue(chaine.visite_permise(heure(11, 1))[0])
-        chaine.noter_visite(heure(11, 1))
-        self.assertFalse(chaine.feu_vert(heure(11, 30))[0])
-        self.assertTrue(chaine.feu_vert(heure(12, 2))[0])
+        visites_shein.noter_recherche(heure(10))
+        self.assertFalse(visites_shein.visite_permise(heure(10, 30))[0])
+        self.assertTrue(visites_shein.visite_permise(heure(11, 1))[0])
+        visites_shein.noter_visite(heure(11, 1))
+        self.assertFalse(visites_shein.feu_vert(heure(11, 30))[0])
+        self.assertTrue(visites_shein.feu_vert(heure(12, 2))[0])
 
     def test_ne_mange_pas_le_quota_de_recherches(self):
         for h in range(9, 15):
-            chaine.noter_visite(heure(h))
-        self.assertTrue(chaine.feu_vert(heure(16))[0])
+            visites_shein.noter_visite(heure(h))
+        self.assertTrue(visites_shein.feu_vert(heure(16))[0])
         for minute in range(20):                       # 20 par jour depuis le 22/12/2026 (6 avant)
-            chaine.noter_recherche(heure(9, minute))
-        self.assertFalse(chaine.feu_vert(heure(16))[0])
-        self.assertTrue(chaine.visite_permise(heure(16))[0])
+            visites_shein.noter_recherche(heure(9, minute))
+        self.assertFalse(visites_shein.feu_vert(heure(16))[0])
+        self.assertTrue(visites_shein.visite_permise(heure(16))[0])
 
     def test_trois_verifications_arretent_aussi_le_controle(self):
         base.ecrire("shein_verifs_" + boutique.jour(heure(10), "%Y-%m-%d"), "3")
-        ok, quand, _ = chaine.visite_permise(heure(10))
+        ok, quand, _ = visites_shein.visite_permise(heure(10))
         self.assertFalse(ok)
         self.assertGreater(quand, heure(23))
 
@@ -108,7 +108,7 @@ class TestLecteurPrudent(_Neuf):
         self.lire.side_effect = shein.Occupe("x")
         with self.assertRaises(controle_prix.PlusTard):
             self.lecteur("u", "M")
-        self.assertTrue(chaine.visite_permise()[0])
+        self.assertTrue(visites_shein.visite_permise()[0])
 
     def test_c_est_bien_lui_qui_sert_par_defaut(self):
         self.assertIsInstance(controle_prix.ControlePrix().lecteur, controle_prix.LecteurPrudent)
@@ -116,8 +116,8 @@ class TestLecteurPrudent(_Neuf):
 
 class TestVerdictPlusTard(_Neuf):
     def test_pas_d_alerte_et_une_heure(self):
-        prix.creer("p1", "Cargo", "vittoria_nike")
-        prix.releve("p1", 1000, "M")
+        depot_prix.creer("p1", "Cargo", "vittoria_nike")
+        depot_prix.releve("p1", 1000, "M")
         f = {"id": "p1", "compte": "vittoria_nike", "titre": "Cargo", "url": "u"}
         demain = time.time() + 5000
         for e in (controle_prix.PlusTard(demain, "une seule visite par heure"), shein.Verification("humain ?")):
@@ -128,8 +128,8 @@ class TestVerdictPlusTard(_Neuf):
             self.assertEqual(c.execute("SELECT COUNT(*) FROM problemes").fetchone()[0], 0)
 
     def test_vrai_refus_n_a_pas_d_heure(self):
-        prix.creer("p2", "Cargo", "vittoria_nike")
-        prix.releve("p2", 1000, "M")
+        depot_prix.creer("p2", "Cargo", "vittoria_nike")
+        depot_prix.releve("p2", 1000, "M")
         f = {"id": "p2", "compte": "vittoria_nike", "titre": "Cargo", "url": "u"}
         self.assertIsNone(controle_prix.ControlePrix(mock.Mock(return_value=9000)).verifier(f).quand)
 

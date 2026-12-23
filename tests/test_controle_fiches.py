@@ -13,7 +13,7 @@ from unittest import mock
 import test_carte_envoi
 from test_carte_envoi import COMPTE, ID
 from test_pilote import YACINE
-from pilote import aiguillage, base, carte_envoi, cartes, chaine, config, controle_prix, publication, vinted
+from pilote import aiguillage, base, carte_envoi, carte_fiche, cartes, config, controle_prix, publication, vinted
 
 NUMERO = "🔖 Fiche 1475 · " + COMPTE
 
@@ -166,13 +166,13 @@ class TestF4Numero(_Base):
 
     def test_sur_la_carte_de_doute_et_la_correction_marche_encore(self):
         f = dict(self.fiche_(), doute="une raison", remarques=[], statut="doute")
-        n = chaine.carte_doute(f, chaine.texte_fiche(f))
+        n = carte_fiche.carte_doute(f, carte_fiche.texte_fiche(f))
         texte = cartes.lire(n)["texte"]
         self.assertIn(NUMERO, texte)
         self.assertEqual(texte.count("🔖"), 1)
-        m = chaine.CARTE.match(texte)
+        m = carte_fiche.CARTE.match(texte)
         self.assertEqual(m.group("titre"), f["titre"])
-        self.assertEqual(chaine.CARTE.match(chaine.texte_fiche(f)).group("titre"), f["titre"])
+        self.assertEqual(carte_fiche.CARTE.match(carte_fiche.texte_fiche(f)).group("titre"), f["titre"])
 
     def test_sur_la_photo_quand_elle_part_seule(self):
         """Annonce longue : la photo part dans un message à part, elle doit dire de quelle fiche elle parle."""

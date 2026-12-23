@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 os.environ.setdefault("PILOTE_DATA", tempfile.mkdtemp())
-from pilote import aiguillage, base, boutique, chaine, champs, config, prix, publication, publieur, stock  # noqa: E402
+from pilote import aiguillage, base, boutique, carte_fiche, champs, config, depot_fiches, depot_prix, prix, publication, publieur, stock  # noqa: E402
 
 V, E, ART = "vittoria_nike", "eden", "563084742"
 
@@ -38,9 +38,9 @@ class _BaseNeuve(unittest.TestCase):
 def fiche(compte, titre, achat, ident=ART, statut="prete"):
     f = dict(id=ident, compte=compte, url="https://fr.shein.com/x-p-%s.html" % ident, titre=titre, type="bas", taille="M",
              couleur="noir", matiere="100% Polyester", description="d", mesures="", dossier="/x/" + compte, statut=statut)
-    prix.creer(ident, titre, compte)
-    prix.releve(ident, achat, "M", compte=compte)
-    chaine.enregistrer(f)
+    depot_prix.creer(ident, titre, compte)
+    depot_prix.releve(ident, achat, "M", compte=compte)
+    depot_fiches.enregistrer(f)
     return f
 
 
@@ -50,43 +50,43 @@ class TestChacunSaFiche(_BaseNeuve):
         self.v, self.e = fiche(V, "Pantalon de Vittoria", 1100), fiche(E, "Pantalon d'Eden", 2000)
 
     def test_les_deux_fiches_existent(self):
-        self.assertEqual([f["titre"] for f in chaine.fiches(V, "prete")], ["Pantalon de Vittoria"])
-        self.assertEqual([f["titre"] for f in chaine.fiches(E, "prete")], ["Pantalon d'Eden"])
+        self.assertEqual([f["titre"] for f in depot_fiches.fiches(V, "prete")], ["Pantalon de Vittoria"])
+        self.assertEqual([f["titre"] for f in depot_fiches.fiches(E, "prete")], ["Pantalon d'Eden"])
 
     def test_chacun_son_prix_et_son_plancher(self):
-        self.assertEqual((prix.article(ART, V)["achat"], prix.article(ART, E)["achat"]), (1100, 2000))
-        self.assertEqual((champs.plancher_de(ART, V), champs.plancher_de(ART, E)), (2100, 3000))
+        self.assertEqual((depot_prix.article(ART, V)["achat"], depot_prix.article(ART, E)["achat"]), (1100, 2000))
+        self.assertEqual((depot_prix.plancher_de(ART, V), depot_prix.plancher_de(ART, E)), (2100, 3000))
 
     def test_prix_a_la_main_seulement_chez_lui(self):
-        avant = dict(prix.article(ART, V))
-        prix.fixer_a_la_main(ART, 3590, E)
-        self.assertEqual(prix.article(ART, E)["prix"], 3590)
-        self.assertEqual(dict(prix.article(ART, V)), avant)
+        avant = dict(depot_prix.article(ART, V))
+        depot_prix.fixer_a_la_main(ART, 3590, E)
+        self.assertEqual(depot_prix.article(ART, E)["prix"], 3590)
+        self.assertEqual(dict(depot_prix.article(ART, V)), avant)
 
     def test_releve_achat_marche_et_baisse_seulement_chez_lui(self):
-        avant = dict(prix.article(ART, V))
-        prix.releve(ART, 2500, "M", compte=E)
-        prix.achat_reel(ART, 2400, E)
-        prix.marche(ART, [5000], E)
-        attendu = prix.article(ART, E)["plancher"] + 100
-        self.assertTrue(prix.baisse_verifiee(ART, attendu, attendu, E))
-        self.assertEqual(dict(prix.article(ART, V)), avant)
+        avant = dict(depot_prix.article(ART, V))
+        depot_prix.releve(ART, 2500, "M", compte=E)
+        depot_prix.achat_reel(ART, 2400, E)
+        depot_prix.marche(ART, [5000], E)
+        attendu = depot_prix.article(ART, E)["plancher"] + 100
+        self.assertTrue(depot_prix.baisse_verifiee(ART, attendu, attendu, E))
+        self.assertEqual(dict(depot_prix.article(ART, V)), avant)
 
     def test_achat_reel_ne_corrige_que_les_ventes_du_compte(self):
         for c in (V, E):
             boutique.enregistrer_vente("v-" + c, c, "t", 3000, annonce=ART, cout=1)
-        _, n = prix.achat_reel(ART, 900, E)
+        _, n = depot_prix.achat_reel(ART, 900, E)
         self.assertEqual(n, 1)
         self.assertEqual(boutique.vente("v-" + V)["cout"], 1)
 
     def test_la_carte_montre_le_prix_du_bon_compte(self):
-        self.assertIn("Achat 11,00", chaine.texte_fiche(self.v))
-        self.assertIn("Achat 20,00", chaine.texte_fiche(self.e))
+        self.assertIn("Achat 11,00", carte_fiche.texte_fiche(self.v))
+        self.assertIn("Achat 20,00", carte_fiche.texte_fiche(self.e))
 
     def test_baisses_disent_le_compte(self):
         with base.connexion() as c:
             c.execute("UPDATE prix_articles SET publie_le=?", (time.time() - 4 * 86400,))
-        self.assertEqual({b["compte"] for b in prix.baisses_a_faire()}, {V, E})
+        self.assertEqual({b["compte"] for b in depot_prix.baisses_a_faire()}, {V, E})
 
     def test_en_ligne_seulement_chez_lui(self):
         p = publieur.Publieur(E)
@@ -95,9 +95,9 @@ class TestChacunSaFiche(_BaseNeuve):
         a = mock.Mock(prix="35,90", titre="t", categorie=["x"])
         with mock.patch.object(publieur.alertes, "signaler"):
             p._en_ligne(pub, self.e, a, publieur.Resultat("en_ligne", "1", "", ""))
-        self.assertIsNone(prix.article(ART, V)["publie_le"])
-        self.assertIsNotNone(prix.article(ART, E)["publie_le"])
-        self.assertEqual(chaine.fiches(V, "prete")[0]["id"], ART)
+        self.assertIsNone(depot_prix.article(ART, V)["publie_le"])
+        self.assertIsNotNone(depot_prix.article(ART, E)["publie_le"])
+        self.assertEqual(depot_fiches.fiches(V, "prete")[0]["id"], ART)
 
 
     def test_chacun_ses_alertes(self):
@@ -118,9 +118,9 @@ class TestJamaisDeviner(_BaseNeuve):
         fiche(E, "Pantalon d'Eden", 2000)
 
     def test_sans_compte_l_article_est_ambigu(self):
-        self.assertIsNone(prix.article(ART))
+        self.assertIsNone(depot_prix.article(ART))
         with self.assertRaises(prix.PrixInterdit):
-            prix.fixer_a_la_main(ART, 5000)
+            depot_prix.fixer_a_la_main(ART, 5000)
         with self.assertRaises(stock.ArticleIntrouvable):
             stock.trouver("4742")
 
@@ -150,12 +150,11 @@ class TestJamaisDeviner(_BaseNeuve):
         self.assertIsNone(aiguillage.ordre_annonce("annonce 4742 est elle bien partie"))
 
     def test_prix_et_achat_par_telegram(self):
-        from pilote.__main__ import Pilote
-        p = Pilote(mock.Mock(), en_fond=False)
-        self.assertIn("✅", p._ordre_prix("prix", ART + " eden", "35,90"))
-        self.assertEqual(prix.article(ART, E)["prix"], 3590)
-        self.assertNotEqual(prix.article(ART, V)["prix"], 3590)
-        self.assertIn("❌", p._ordre_prix("prix", "eden", "35,90"))
+        from pilote import ordres
+        self.assertIn("✅", ordres.ordre_prix("prix", ART + " eden", "35,90"))
+        self.assertEqual(depot_prix.article(ART, E)["prix"], 3590)
+        self.assertNotEqual(depot_prix.article(ART, V)["prix"], 3590)
+        self.assertIn("❌", ordres.ordre_prix("prix", "eden", "35,90"))
 
 
 class TestMigration(_BaseNeuve):
@@ -172,15 +171,15 @@ class TestMigration(_BaseNeuve):
         self.c.close()
 
     def test_rien_ne_se_perd(self):
-        f, p = chaine.fiches(V, "doute")[0], prix.article("1", V)
+        f, p = depot_fiches.fiches(V, "doute")[0], depot_prix.article("1", V)
         self.assertEqual((f["titre"], f["doute"], f["carte"], f["cree_le"]), ("A", "raison", 25, 5.5))
         self.assertEqual((p["achat"], p["prix"], p["plancher"], p["manuel"], p["cree_le"]), (1100, 3500, 2100, 1, 5.5))
-        self.assertEqual(prix.article("2")["titre"], "sans compte")
+        self.assertEqual(depot_prix.article("2")["titre"], "sans compte")
 
     def test_le_meme_article_peut_ensuite_aller_sur_l_autre_compte(self):
         fiche(E, "B", 2000, ident="1")
-        self.assertEqual(len(chaine.fiches(V, "doute") + chaine.fiches(E, "prete")), 2)
-        self.assertEqual(prix.article("1", V)["prix"], 3500)
+        self.assertEqual(len(depot_fiches.fiches(V, "doute") + depot_fiches.fiches(E, "prete")), 2)
+        self.assertEqual(depot_prix.article("1", V)["prix"], 3500)
 
     def test_deux_programmes_en_meme_temps(self):
         import threading
@@ -188,14 +187,14 @@ class TestMigration(_BaseNeuve):
 
         def ouvre():
             try:
-                chaine.fiches(V, "doute")
+                depot_fiches.fiches(V, "doute")
             except Exception as e:
                 erreurs.append(e)
         fils = [threading.Thread(target=ouvre) for _ in range(8)]
         [t.start() for t in fils]
         [t.join() for t in fils]
         self.assertEqual(erreurs, [])
-        self.assertEqual(len(chaine.fiches(V, "doute")), 1)
+        self.assertEqual(len(depot_fiches.fiches(V, "doute")), 1)
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@ import unittest
 from unittest import mock
 
 import test_pilote  # noqa: F401  (base de test)
-from pilote import base, config, prix
+from pilote import base, config, depot_prix, prix
 
 
 class TestPL1UnSeulEndroit(unittest.TestCase):
@@ -30,55 +30,55 @@ class TestPL1UnSeulEndroit(unittest.TestCase):
 
     def test_releve_ne_descend_jamais_sous_le_plancher(self):
         ident = "pl%d" % time.time_ns()
-        prix.creer(ident, "Cargo plancher")
-        with mock.patch.object(prix, "grille", return_value=[(100, 1.3), (4000, 1.3)]):
-            a = prix.releve(ident, 4000, "M")
+        depot_prix.creer(ident, "Cargo plancher")
+        with mock.patch.object(depot_prix, "grille", return_value=[(100, 1.3), (4000, 1.3)]):
+            a = depot_prix.releve(ident, 4000, "M")
         self.assertGreaterEqual(a["prix"], a["plancher"])
 
 
 class TestPL2PasDAchatPasDePrixALaMain(unittest.TestCase):
     def test_refuse_sans_plancher(self):
         ident = "pl2_%d" % time.time_ns()
-        prix.creer(ident, "Cargo sans achat %s" % ident)
+        depot_prix.creer(ident, "Cargo sans achat %s" % ident)
         with self.assertRaises(prix.PrixInterdit) as e:
-            prix.fixer_a_la_main(ident, 500)
+            depot_prix.fixer_a_la_main(ident, 500)
         self.assertIn("prix d'achat", str(e.exception))
 
     def test_accepte_une_fois_l_achat_connu(self):
         ident = "pl2b_%d" % time.time_ns()
-        prix.creer(ident, "Cargo avec achat %s" % ident)
-        prix.releve(ident, 1000, "M")
-        a = prix.fixer_a_la_main(ident, 2500)          # plancher = max(10+10, 14) = 20 €
+        depot_prix.creer(ident, "Cargo avec achat %s" % ident)
+        depot_prix.releve(ident, 1000, "M")
+        a = depot_prix.fixer_a_la_main(ident, 2500)          # plancher = max(10+10, 14) = 20 €
         self.assertEqual(a["prix"], 2500)
         with self.assertRaises(prix.PrixInterdit):
-            prix.fixer_a_la_main(ident, 1500)
+            depot_prix.fixer_a_la_main(ident, 1500)
 
 
 class TestPL3AchatReel(unittest.TestCase):
     def test_remonte_le_prix_si_il_passe_sous_le_nouveau_plancher(self):
         ident = "pl3_%d" % time.time_ns()
-        prix.creer(ident, "Cargo achat réel %s" % ident)
-        prix.releve(ident, 1000, "M")                  # achat 10 € → prix 28,90, plancher 20 €
-        avant = prix.article(ident)["prix"]
-        a, _ = prix.achat_reel(ident, 3000)            # payé 30 € en vrai → plancher 42 €
+        depot_prix.creer(ident, "Cargo achat réel %s" % ident)
+        depot_prix.releve(ident, 1000, "M")                  # achat 10 € → prix 28,90, plancher 20 €
+        avant = depot_prix.article(ident)["prix"]
+        a, _ = depot_prix.achat_reel(ident, 3000)            # payé 30 € en vrai → plancher 42 €
         self.assertEqual(a["plancher"], 4200)
         self.assertGreaterEqual(a["prix"], 4200)
         self.assertGreater(a["prix"], avant)
 
     def test_ne_touche_pas_un_prix_deja_au_dessus(self):
         ident = "pl3b_%d" % time.time_ns()
-        prix.creer(ident, "Cargo achat réel ok %s" % ident)
-        prix.releve(ident, 1000, "M")
-        avant = prix.article(ident)["prix"]
-        a, _ = prix.achat_reel(ident, 900)             # payé moins cher : rien à remonter
+        depot_prix.creer(ident, "Cargo achat réel ok %s" % ident)
+        depot_prix.releve(ident, 1000, "M")
+        avant = depot_prix.article(ident)["prix"]
+        a, _ = depot_prix.achat_reel(ident, 900)             # payé moins cher : rien à remonter
         self.assertEqual(a["prix"], avant)
 
     def test_meme_un_prix_fixe_a_la_main_est_remonte(self):
         ident = "pl3c_%d" % time.time_ns()
-        prix.creer(ident, "Cargo manuel %s" % ident)
-        prix.releve(ident, 1000, "M")
-        prix.fixer_a_la_main(ident, 2500)
-        a, _ = prix.achat_reel(ident, 3000)            # plancher 42 € > 25 €
+        depot_prix.creer(ident, "Cargo manuel %s" % ident)
+        depot_prix.releve(ident, 1000, "M")
+        depot_prix.fixer_a_la_main(ident, 2500)
+        a, _ = depot_prix.achat_reel(ident, 3000)            # plancher 42 € > 25 €
         self.assertGreaterEqual(a["prix"], 4200)
 
 
@@ -86,8 +86,7 @@ class TestPL4Recalage(unittest.TestCase):
     def test_jamais_sous_le_coefficient_du_plancher(self):
         ventes = [{"prix": 2890, "cout": 1000, "frais": 0, "premier_prix": 3290,
                    "vendu_le": time.time(), "annonce": "x"} for _ in range(10)]
-        with mock.patch.object(prix, "grille", return_value=[(100, 1.5), (4000, 1.5)]):
-            _, proposition = prix.bilan(ventes)                 # ça traîne → −5 % → 1,425
+        _, proposition = prix.bilan(ventes, [], [(100, 1.5), (4000, 1.5)])                 # ça traîne → −5 % → 1,425
         for _, m in proposition:
             self.assertGreaterEqual(m, config.PLANCHER["coef_min"])
 
@@ -113,11 +112,11 @@ class TestPL5OffresEtBaisses(unittest.TestCase):
 
     def test_baisse_jamais_sous_le_plancher(self):
         ident = "pl5_%d" % time.time_ns()
-        prix.creer(ident, "Cargo baisse %s" % ident)
-        prix.releve(ident, 1000, "M")
-        plancher_ = prix.article(ident)["plancher"]
-        self.assertFalse(prix.baisse_verifiee(ident, 500, 500))   # une baisse à 5 €, sous le plancher de 20 €
-        self.assertGreaterEqual(prix.article(ident)["prix"], plancher_)
+        depot_prix.creer(ident, "Cargo baisse %s" % ident)
+        depot_prix.releve(ident, 1000, "M")
+        plancher_ = depot_prix.article(ident)["plancher"]
+        self.assertFalse(depot_prix.baisse_verifiee(ident, 500, 500))   # une baisse à 5 €, sous le plancher de 20 €
+        self.assertGreaterEqual(depot_prix.article(ident)["prix"], plancher_)
 
     def test_prochaine_baisse_s_arrete_au_plancher(self):
         self.assertIsNone(prix.prochaine_baisse(2000, 2000, 0))

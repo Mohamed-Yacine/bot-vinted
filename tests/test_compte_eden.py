@@ -14,7 +14,7 @@ import unittest
 from unittest import mock
 
 import test_pilote  # noqa: F401
-from pilote import aiguillage, base, chaine, comptes, config, publication, shein, style
+from pilote import aiguillage, base, chaine, comptes, config, publication, shein, style, visites_shein
 from pilote.__main__ import Pilote
 
 LIEN = "https://fr.shein.com/PAVTROS-Men-s-Loose-Black-Corduroy-Wide-Leg-Pants-p-563084742.html"
@@ -38,10 +38,10 @@ class TestED1Separes(unittest.TestCase):
         self.assertFalse(comptes.de("vittoria_nike").style.verdict(VELOURS, LIEN)[0])
 
     def test_chacun_son_tour(self):
-        base.ecrire(style.CLE_TOUR, "")
-        self.assertEqual(comptes.de("eden").mots_suivants(), comptes.de("eden").mots()[0])
-        self.assertEqual(comptes.de("eden").mots_suivants(), comptes.de("eden").mots()[1])
-        self.assertEqual(comptes.de("vittoria_nike").mots_suivants(), config.MOTS_RECHERCHE[0])
+        base.ecrire(comptes.CLE_TOUR, "")
+        self.assertEqual(chaine.mots_suivants("eden"), comptes.de("eden").mots()[0])
+        self.assertEqual(chaine.mots_suivants("eden"), comptes.de("eden").mots()[1])
+        self.assertEqual(chaine.mots_suivants("vittoria_nike"), config.MOTS_RECHERCHE[0])
 
     def test_la_recherche_prend_le_style_du_compte(self):
         liens = [LIEN, "https://fr.shein.com/b-p-90002.html"]
@@ -135,10 +135,10 @@ class TestED5Limite(unittest.TestCase):
         t = time.time() + 40 * 86400
         with mock.patch.object(config, "SHEIN_ECART", 0):
             for _ in range(19):
-                chaine.noter_recherche(t)
-            self.assertTrue(chaine.feu_vert(t)[0])
-            chaine.noter_recherche(t)
-            ok, _, raison = chaine.feu_vert(t)
+                visites_shein.noter_recherche(t)
+            self.assertTrue(visites_shein.feu_vert(t)[0])
+            visites_shein.noter_recherche(t)
+            ok, _, raison = visites_shein.feu_vert(t)
         self.assertFalse(ok)
         self.assertIn("20 recherches", raison)
 

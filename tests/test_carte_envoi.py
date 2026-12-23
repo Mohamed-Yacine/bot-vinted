@@ -13,7 +13,7 @@ from unittest import mock
 
 import test_pilote
 from test_pilote import ADNENE, YACINE
-from pilote import aiguillage, annonce, base, carte_envoi, cartes, config, prix, publication, stock, vinted
+from pilote import aiguillage, annonce, base, carte_envoi, cartes, config, depot_prix, publication, stock, vinted
 
 COMPTE = "vittoria_nike"
 ID = "469411475"
@@ -39,8 +39,8 @@ class _Base(unittest.TestCase):
         f.update(plus)
         with base.connexion() as c:
             c.execute("INSERT INTO fiches(%s) VALUES(%s)" % (",".join(f), ",".join("?" * len(f))), list(f.values()))
-        prix.creer(ident, f["titre"], COMPTE)
-        prix.releve(ident, achat, "M")                          # achat 10 € : affiché 28,90 €, plancher 20 €
+        depot_prix.creer(ident, f["titre"], COMPTE)
+        depot_prix.releve(ident, achat, "M")                          # achat 10 € : affiché 28,90 €, plancher 20 €
 
     def texte(self):
         return carte_envoi.actuelle(COMPTE, ID)["texte"]
@@ -186,6 +186,13 @@ class TestP9Modifier(_Base):
         self.assertEqual(self.texte(), avant)
         self.assertEqual(carte_envoi.actuelle(COMPTE, ID)["statut"], "en_attente")
 
+    def test_le_plancher_est_celui_de_son_compte(self):
+        """Règle MC1 : le même article chez Eden a un autre plancher, qui ne change rien ici."""
+        depot_prix.creer(ID, "Pantalon cargo ample kaki M", "eden")
+        depot_prix.releve(ID, 4000, "M", compte="eden")
+        self.assertIn("Prix : 25,90 €", self.corrige(Prix="25,90 €"))
+        self.assertIn("Prix : 25,90 €", self.corrige(Prix="15,00 €"))        # sous son plancher à elle : refusé
+
     def test_une_phrase_de_prix_va_bien_a_la_correction(self):
         """« prix à 35 » pendant une ✏️ est la correction, pas l'ordre « prix <article> <montant> »."""
         self.p.envoyer_cartes()
@@ -230,7 +237,7 @@ class TestP8RienSansAccord(_Base):
                          ("35,00", "FINJANI", "Moyen", "Pantalon cargo ample kaki M", DESCRIPTION))
         self.assertEqual(a.categorie, annonce.PANTALONS + ["Pantalons à jambes larges"])
         self.assertEqual(len(a.photos), 2)
-        self.assertEqual(prix.article(ID)["prix"], 3500)             # le reste du bot connaît le vrai prix
+        self.assertEqual(depot_prix.article(ID)["prix"], 3500)             # le reste du bot connaît le vrai prix
 
     @mock.patch.object(config, "STOCK_EXIGE", True)  # règle P2 en sommeil depuis le 22/12/2026 (Yacine) : testée allumée
     def test_valider_ne_contourne_ni_l_interrupteur_ni_le_stock(self):
@@ -247,7 +254,7 @@ class TestP8RienSansAccord(_Base):
         carte_envoi.proposer(COMPTE, ID)
         self.valide()
         self.assertEqual(len(self.partants()), 1)
-        prix.achat_reel(ID, 4000)
+        depot_prix.achat_reel(ID, 4000)
         self.assertEqual(self.partants(), [])
 
     def test_photos_changees_apres_l_accord(self):

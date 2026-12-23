@@ -9,10 +9,6 @@ On lit le titre français de la page ET le lien (Shein y met le titre anglais).
 import re
 import unicodedata
 
-from . import base, config
-
-CLE_TOUR = "recherche_mots_tour"
-
 
 def _texte(*morceaux):
     """Minuscules, sans accents, tirets et barres du lien remplacés par des espaces."""
@@ -90,14 +86,3 @@ class StyleEden:
         if ("haut" if haut else "bas") not in self.types:
             return False, "le studio ne sait pas encore photographier les hauts"
         return True, ""
-
-
-def a_tour_de_role(mots, cle):
-    tour = int(base.lire(cle) or 0)
-    base.ecrire(cle, str(tour + 1))
-    return mots[tour % len(mots)]
-
-
-def mots_suivants():
-    """S3 : les mots de la prochaine recherche « cherche » tout seul, à tour de rôle."""
-    return a_tour_de_role(config.MOTS_RECHERCHE, CLE_TOUR)

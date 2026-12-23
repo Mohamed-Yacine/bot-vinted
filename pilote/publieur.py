@@ -13,7 +13,7 @@ import sys
 import time
 from collections import namedtuple
 
-from . import alertes, base, boutique, carte_envoi, comptes, controle_prix, gardien, prix, publication, rythme, stock, verrou, vinted
+from . import alertes, base, boutique, carte_envoi, comptes, controle_prix, gardien, memoire_rythme, prix, publication, stock, verrou
 from .vinted import remplir
 
 journal = logging.getLogger("pilote")
@@ -127,10 +127,11 @@ class BoutonVendre:
 
 # --- la publication ----------------------------------------------------------------------------
 class Publieur:
-    def __init__(self, compte, controle=None):
+    def __init__(self, compte, controle=None, cadence=None, garde=None):
+        """Sans rien d'autre : les vraies pièces. Chacune peut être remplacée (tests, essais)."""
         self.compte = compte
         self.controle = controle or controle_prix.ControlePrix()
-        self.rythme, self.garde = rythme.Rythme(compte), gardien.Gardien(compte)
+        self.rythme, self.garde = cadence or memoire_rythme.rythme_de(compte), garde or gardien.Gardien(compte)
 
     def tour(self, maintenant=None):
         """Publie AU PLUS une annonce. Renvoie en_ligne, refusee, ratee, incertain, ou None si rien n'est parti."""
@@ -160,6 +161,10 @@ class Publieur:
             self._ecrire(pub, "annulee", str(e))
             alertes.noter("Annonce « %s » pas envoyée : %s" % (d.fiche["titre"], e), "publication")
         except Exception as e:
+            if isinstance(e, Ratee):                       # prévu : dit à Yacine par l'alerte, une ligne suffit ici
+                journal.warning("publication de %s sur %s ratée : %s", d.fiche["id"], self.compte, e)
+            else:
+                journal.exception("publication de %s sur %s", d.fiche["id"], self.compte)
             if self._etat(pub) != "preparation":           # le clic a eu lieu : JAMAIS « pas partie » (voir reparer)
                 return "en_ligne" if self._etat(pub) == "en_ligne" else "incertain"
             return self._echec(pub, d.fiche, "ratee", str(e) if isinstance(e, Ratee) else "%s : %s" % (type(e).__name__, str(e)[:200]))
@@ -181,6 +186,7 @@ class Publieur:
             bouton.cliquer()
             res = bouton.resultat(d.annonce.titre)
         except Exception as e:
+            journal.exception("clic de %s sur %s", d.fiche["id"], self.compte)
             res = Resultat("incertain", None, "", "%s : %s" % (type(e).__name__, str(e)[:200]))
         if res.etat == "en_ligne":
             self._en_ligne(pub, d.fiche, d.annonce, res)
@@ -221,7 +227,7 @@ class Publieur:
 
     def _en_ligne(self, pub, fiche, annonce_, res):
         """Tout est noté d'un seul coup, ou rien du tout. Date = celle du clic."""
-        centimes = vinted.centimes(annonce_.prix)
+        centimes = prix.centimes(annonce_.prix)
         with base.connexion(reserver=True) as c:
             maintenant = c.execute("SELECT le FROM publications WHERE id=?", (pub,)).fetchone()["le"]
             numero = res.numero or "inconnu-%d" % pub

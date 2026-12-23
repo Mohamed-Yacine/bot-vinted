@@ -4,10 +4,12 @@ Toute action sur Vinted passe par `Gardien(compte).page_de_vente()`. Vérificati
 arrêt immédiat de CE compte, page laissée ouverte, une alerte. Le bot ne touche à rien : c'est Yacine qui débloque.
 """
 import contextlib
+import logging
 import time
 
 from . import boutique, comptes, config, verifications, verrou, vinted
 
+journal = logging.getLogger("pilote")
 MARQUER = "() => { window.name = 'bot_arret'; }"
 # Le pseudo connecté : la photo du menu en haut à droite, ou les données de la page. Les deux se contredisent = null.
 PSEUDO = r"""() => { const img = document.querySelector('[data-testid="user-menu-button"] img[alt]');
@@ -75,12 +77,15 @@ class Gardien:
         try:
             photo.parent.mkdir(parents=True, exist_ok=True)
             page.screenshot(path=str(photo), timeout=8000)
-        except Exception:
-            photo = None              # pas de capture : l'arrêt, lui, a toujours lieu
+        except Exception as e:        # pas de capture : l'arrêt, lui, a toujours lieu
+            journal.warning("compte %s arrêté sans capture : %s", self.compte, type(e).__name__)
+            photo = None
         boutique.arreter_compte(self.compte, raison, photo=str(photo) if photo else None,
                                 ou=verifications.Annonceur.ou_la_passer())
-        with contextlib.suppress(Exception):
+        try:
             page.evaluate(MARQUER)
+        except Exception as e:        # page figée : « compte ok » ne saura pas refermer cet onglet tout seul
+            journal.warning("onglet arrêté de %s pas marqué : %s", self.compte, type(e).__name__)
         raise CompteArrete("compte %s arrêté : %s" % (self.compte, raison))
 
     @contextlib.contextmanager
@@ -108,5 +113,5 @@ class Gardien:
             for o in page.context.pages:
                 if o != page and o.evaluate("() => window.name") == "bot_arret":
                     o.close()
-        except Exception:
-            pass
+        except Exception as e:        # le compte est déjà débloqué : il restera seulement un onglet de trop
+            journal.warning("onglets d'arrêt pas tous refermés : %s", type(e).__name__)

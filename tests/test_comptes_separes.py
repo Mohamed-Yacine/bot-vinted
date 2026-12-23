@@ -16,7 +16,7 @@ from unittest import mock
 os.environ.setdefault("PILOTE_DATA", tempfile.mkdtemp())
 import test_pilote  # noqa: E402
 from test_pilote import YACINE  # noqa: E402
-from pilote import adspower, aiguillage, chaine, comptes, config, publication, vinted  # noqa: E402
+from pilote import adspower, aiguillage, chaine, comptes, config, depot_fiches, publication, seance_photo, vinted, visites_shein  # noqa: E402
 
 LIEN = "https://fr.shein.com/x-p-563084742.html"
 
@@ -50,7 +50,7 @@ class TestMC2NomMalEcrit(unittest.TestCase):
         self.assertTrue(comptes.de("inconnu").manque)
         self.assertFalse(comptes.de("vittoria_nike").manque)
         dit = []
-        with mock.patch.object(chaine, "noter_recherche") as n:
+        with mock.patch.object(visites_shein, "noter_recherche") as n:
             chaine.chercher("pantalon", "inconnu", lambda t, photo=None: dit.append(t))
             n.assert_not_called()
         self.assertIn("inconnu", dit[0])
@@ -78,8 +78,8 @@ class TestMC4PhotosModeles(unittest.TestCase):
         for compte in config.TAILLE_COMPTE:
             f = dict(id="1", compte=compte, url="u", titre="t", type="bas", taille="M", couleur="noir", matiere="", description="d",
                      mesures="", doutes=[])
-            with mock.patch.object(chaine, "lire_photos", return_value=[{"angle": "face", "fichier": "x", "coloris_vendu": True}]):
-                chaine.photos_et_validation(f, compte, self.studio)
+            with mock.patch.object(seance_photo, "lire_photos", return_value=[{"angle": "face", "fichier": "x", "coloris_vendu": True}]):
+                seance_photo.photos_et_validation(f, compte, self.studio)
             nom, dossier, refs = self.studio.fabriquer.call_args[0][:3]
             self.assertEqual(nom, compte)
             self.assertEqual(refs, config.DATA / "comptes" / compte / "references")
@@ -87,10 +87,10 @@ class TestMC4PhotosModeles(unittest.TestCase):
 
     def test_photo_refaite(self):
         for compte in config.TAILLE_COMPTE:
-            chaine.enregistrer(dict(id="1", compte=compte, titre="t", description="d", taille="M", couleur="noir", matiere="",
+            depot_fiches.enregistrer(dict(id="1", compte=compte, titre="t", description="d", taille="M", couleur="noir", matiere="",
                                     statut="prete"))
-            (chaine.dossier_article(compte, "1") / "article.json").write_text(json.dumps({}))
-            chaine.refaire_photo(compte, "1", lambda *a, **k: None, self.studio)
+            (depot_fiches.dossier_article(compte, "1") / "article.json").write_text(json.dumps({}))
+            seance_photo.refaire_photo(compte, "1", lambda *a, **k: None, self.studio)
             self.assertEqual(self.studio.fabriquer.call_args[0][2], config.DATA / "comptes" / compte / "references")
 
 

@@ -9,7 +9,7 @@ import sys
 import time
 from collections import namedtuple
 
-from . import alertes, base, boutique, chaine, comptes, config, prix, shein
+from . import alertes, base, boutique, comptes, config, depot_prix, prix, shein, visites_shein
 
 journal = logging.getLogger("pilote")
 Verdict = namedtuple("Verdict", "ok raison quand", defaults=(None,))     # quand : réessayer à partir de cette heure
@@ -53,11 +53,11 @@ class LecteurPrudent:
         self.lire = lire
 
     def __call__(self, url, taille):
-        ok, quand, raison = chaine.visite_permise()
+        ok, quand, raison = visites_shein.visite_permise()
         if not ok:
             raise PlusTard(quand, raison)
         avant = base.lire("shein_derniere") or "0"
-        chaine.noter_visite()
+        visites_shein.noter_visite()
         try:
             return self.lire(url, taille)
         except shein.Occupe as e:
@@ -70,7 +70,7 @@ class ControlePrix:
         self.lecteur = lecteur or LecteurPrudent()
 
     def verifier(self, fiche):
-        article = prix.article(fiche["id"], fiche["compte"])
+        article = depot_prix.article(fiche["id"], fiche["compte"])
         if not article or not article["prix"] or not article["plancher"]:
             return self._refuser(fiche, "je ne connais pas son prix")
         try:
@@ -100,6 +100,6 @@ class ControlePrix:
 
 
 if __name__ == "__main__":
-    with base.connexion() as c:
-        f = c.execute("SELECT * FROM fiches WHERE compte=? AND id=?", sys.argv[1:3]).fetchone()
+    from . import depot_fiches
+    f = depot_fiches.lire(*sys.argv[1:3])
     print(ControlePrix().verifier(f) if f else "fiche introuvable")

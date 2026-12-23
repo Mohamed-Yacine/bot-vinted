@@ -11,7 +11,7 @@ import unittest
 from unittest import mock
 
 import test_pilote  # noqa: F401
-from pilote import base, boutique, cartes, chaine, config, prix, redaction, vinted
+from pilote import base, boutique, carte_fiche, cartes, config, depot_fiches, depot_prix, redaction, seance_photo, vinted
 from test_chaine import FICHE as FICHE_C
 from test_description_liste import FICHE
 
@@ -47,9 +47,9 @@ class TestDS2(unittest.TestCase):
 
     def test_la_carte_montre_les_mesures_a_yacine(self):
         f = dict(FICHE_C, id="zz", mesures="hanches 112 cm")
-        texte = chaine.texte_fiche(f)
+        texte = carte_fiche.texte_fiche(f)
         self.assertIn("📏 Mesures (pour répondre en message, pas dans l'annonce) : hanches 112 cm", texte)
-        self.assertNotIn("112", chaine.CARTE.match(texte).group("description"))
+        self.assertNotIn("112", carte_fiche.CARTE.match(texte).group("description"))
 
 
 class TestTypeSansTaille(unittest.TestCase):
@@ -95,9 +95,9 @@ class FauxStudio:
 class TestRF1(unittest.TestCase):
     def refaire(self, studio, final=None):
         self.id, self.messages = "rf%d" % time.time_ns(), []
-        prix.creer(self.id, "Cargo " + self.id, "rf")
-        prix.releve(self.id, 1100, "M")
-        self.d = chaine.dossier_article("rf", self.id)
+        depot_prix.creer(self.id, "Cargo " + self.id, "rf")
+        depot_prix.releve(self.id, 1100, "M")
+        self.d = depot_fiches.dossier_article("rf", self.id)
         for sous in ("photos", "fournisseur"):
             (self.d / sous).mkdir(exist_ok=True)
         for v in ("face", "plat", "plat_dos"):
@@ -105,10 +105,10 @@ class TestRF1(unittest.TestCase):
         (self.d / "fournisseur" / "1_face.jpg").write_bytes(b"x")
         (self.d / "article.json").write_text("{}")
         (self.d / "studio.json").write_text(json.dumps({"vues": [{"vue": v, "livree": True, "controle": "ok"} for v in ("face", "plat", "plat_dos")]}))
-        chaine.enregistrer(dict(FICHE_C, id=self.id, compte="rf", dossier=str(self.d), statut="prete"))
+        depot_fiches.enregistrer(dict(FICHE_C, id=self.id, compte="rf", dossier=str(self.d), statut="prete"))
         avant = boutique.studio_du_jour()["articles"]
-        with mock.patch.object(chaine, "controle_final", return_value=final or {"conforme": True, "couleur_ok": True, "raison": ""}):
-            chaine.refaire_photo("rf", self.id, lambda t, photo=None: self.messages.append((t, photo)), studio_mod=studio)
+        with mock.patch.object(seance_photo, "controle_final", return_value=final or {"conforme": True, "couleur_ok": True, "raison": ""}):
+            seance_photo.refaire_photo("rf", self.id, lambda t, photo=None: self.messages.append((t, photo)), studio_mod=studio)
         self.comptees = boutique.studio_du_jour()["articles"] - avant
         with base.connexion() as c:
             return c.execute("SELECT * FROM fiches WHERE id=?", (self.id,)).fetchone()

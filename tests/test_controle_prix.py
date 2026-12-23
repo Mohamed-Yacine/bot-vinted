@@ -11,7 +11,7 @@ import unittest
 from unittest import mock
 
 import test_pilote  # noqa: F401  (prépare une base de test)
-from pilote import alertes, base, config, controle_prix, prix, shein
+from pilote import alertes, base, config, controle_prix, depot_prix, shein
 
 N = iter(range(10**6))
 
@@ -19,10 +19,10 @@ N = iter(range(10**6))
 class TestP5(unittest.TestCase):
     def setUp(self):
         self.id = "p5%d%d" % (time.time_ns(), next(N))
-        prix.creer(self.id, "Cargo kaki", "vittoria_nike")
-        prix.releve(self.id, 1000, "M")                    # achat 10 €, affiché 28,90 €, plancher 20 €
+        depot_prix.creer(self.id, "Cargo kaki", "vittoria_nike")
+        depot_prix.releve(self.id, 1000, "M")                    # achat 10 €, affiché 28,90 €, plancher 20 €
         self.fiche = {"id": self.id, "compte": "vittoria_nike", "titre": "Cargo kaki", "url": "https://x-p-1.html"}
-        self.avant = dict(prix.article(self.id))
+        self.avant = dict(depot_prix.article(self.id))
 
     def controle(self, lu):
         lecteur = mock.Mock(side_effect=lu) if isinstance(lu, Exception) else mock.Mock(return_value=lu)
@@ -51,7 +51,7 @@ class TestP5(unittest.TestCase):
     def test_ne_change_jamais_les_prix(self):
         for lu in (300, 1000, 5000, None, shein.Abandon("x")):
             self.controle(lu)
-        self.assertEqual(dict(prix.article(self.id)), self.avant)
+        self.assertEqual(dict(depot_prix.article(self.id)), self.avant)
 
     def test_alerte_fermee_quand_ca_redevient_bon(self):
         self.controle(5000)
@@ -84,7 +84,7 @@ class TestP5(unittest.TestCase):
 
     def test_prix_a_la_main_plus_haut_debloque(self):
         self.assertFalse(self.controle(2500).ok)
-        prix.fixer_a_la_main(self.id, 3990)
+        depot_prix.fixer_a_la_main(self.id, 3990)
         self.assertTrue(self.controle(2500).ok)
 
 

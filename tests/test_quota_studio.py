@@ -11,7 +11,7 @@ import unittest
 from unittest import mock
 
 import test_pilote  # noqa: F401  (prépare une base de test)
-from pilote import base, boutique, chaine, config
+from pilote import base, boutique, carte_fiche, chaine, config, depot_fiches, seance_photo, visites_shein
 
 
 def article(n):
@@ -36,14 +36,14 @@ class _Chaine(unittest.TestCase):
         articles = [article(i) for i in range(n_articles)]
         with mock.patch.dict(config.DEBUT_COMPTES, {compte: time.strftime("%Y-%m-%d")}), \
              mock.patch.dict(config.TAILLE_COMPTE, {compte: "M"}), \
-             mock.patch.object(chaine, "feu_vert", return_value=(True, None, "")), \
-             mock.patch.object(chaine, "noter_recherche"), \
+             mock.patch.object(visites_shein, "feu_vert", return_value=(True, None, "")), \
+             mock.patch.object(visites_shein, "noter_recherche"), \
              mock.patch.object(chaine, "_lire_shein", return_value=articles), \
              mock.patch.object(chaine, "preparer", side_effect=lambda a, c: {"id": a["produit"], "compte": c,
                                                                               "titre": "Cargo", "url": a["url"]}), \
-             mock.patch.object(chaine, "enregistrer"), \
-             mock.patch.object(chaine, "photos_et_validation", side_effect=self.faux_photos), \
-             mock.patch.object(chaine, "texte_fiche", return_value="FICHE ENTIÈRE"):
+             mock.patch.object(depot_fiches, "enregistrer"), \
+             mock.patch.object(seance_photo, "photos_et_validation", side_effect=self.faux_photos), \
+             mock.patch.object(carte_fiche, "texte_fiche", return_value="FICHE ENTIÈRE"):
             chaine.chercher("cargo", compte, self.repondre)
 
 

@@ -4,12 +4,16 @@ Doc : https://localapi-doc-en.adspower.com — clé en en-tête « Authorization
 2 requêtes par seconde au plus : on attend 0,6 s entre deux appels.
 """
 import json
+import logging
 import threading
 import time
 import urllib.parse
 import urllib.request
 
 from . import config
+
+
+journal = logging.getLogger("pilote")
 
 
 class ErreurAdsPower(Exception):
@@ -72,10 +76,11 @@ def ouvrir(user_id):
 
 
 def fermer(user_id):
+    """Pour une réparation à la main seulement : le bot ne ferme jamais un profil (tests/test_verifications.py)."""
     try:
         appel("/api/v1/browser/stop", {"user_id": user_id})
-    except ErreurAdsPower:
-        pass
+    except ErreurAdsPower as e:
+        journal.warning("profil %s pas fermé : %s", user_id, e)
 
 
 def lire_proxy(fichier):

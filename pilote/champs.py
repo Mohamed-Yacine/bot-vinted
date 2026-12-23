@@ -4,7 +4,7 @@ Chaque règle reçoit la valeur tapée et renvoie la valeur propre, ou lève Ref
 """
 import re
 
-from . import annonce, boutique, comptes, config, prix, redaction, vinted
+from . import annonce, comptes, config, prix, redaction
 
 ETATS = ["Neuf avec étiquette", "Neuf sans étiquette", "Très bon état", "Bon état", "Satisfaisant"]
 TAILLES = ["XXXS", "XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL", "4XL", "5XL", "Taille unique"]
@@ -34,10 +34,11 @@ def _sans_mot_interdit(texte, matiere=None):
 
 
 class Regles:
-    """Les règles des champs pour UNE fiche (son plancher, sa vraie matière, la marque de sa page Shein)."""
+    """Les règles des champs pour UNE fiche : son plancher (None = inconnu, donc aucun prix accepté), sa vraie matière, la
+    marque de sa page Shein."""
 
-    def __init__(self, fiche):
-        self.fiche = fiche
+    def __init__(self, fiche, plancher=None):
+        self.fiche, self.plancher = fiche, plancher
 
     def verifier(self, champ, valeur):
         return getattr(self, champ)(valeur.strip())
@@ -97,14 +98,9 @@ class Regles:
         return fibre
 
     def prix(self, v):
-        c, plancher = vinted.centimes(v), plancher_de(self.fiche["id"], self.fiche["compte"])
+        c = prix.centimes(v)
         if not c:
             raise Refus("je ne comprends pas le prix « %s »" % v)
-        if plancher is None or c < plancher:
-            raise Refus("%s est sous le plancher (%s)" % (boutique.euros(c), boutique.euros(plancher)))
+        if self.plancher is None or c < self.plancher:
+            raise Refus("%s est sous le plancher (%s)" % (prix.euros(c), prix.euros(self.plancher)))
         return annonce.prix_texte(c)
-
-
-def plancher_de(article, compte=None):
-    a = prix.article(article, compte)
-    return a["plancher"] if a else None

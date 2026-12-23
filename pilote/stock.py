@@ -2,7 +2,7 @@
 
 Zéro par défaut : un article qu'on n'a pas n'est jamais publiable.
 """
-from . import base, chaine, comptes, config
+from . import base, carte_fiche, comptes, config, depot_fiches
 
 STOCK_MAX = 99      # au-delà, c'est sûrement une faute de frappe
 SUIVIES = ("prete", "doute", "en_ligne", "a_verifier")
@@ -31,8 +31,8 @@ def suivies():
     """Les fiches dont on peut donner le stock, tous comptes confondus."""
     toutes = []
     for compte in config.TAILLE_COMPTE:
-        chaine.suivre_cartes(compte)
-        toutes += chaine.fiches(compte, *SUIVIES)
+        carte_fiche.suivre_cartes(compte)
+        toutes += depot_fiches.fiches(compte, *SUIVIES)
     return toutes
 
 

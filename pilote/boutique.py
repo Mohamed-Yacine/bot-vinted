@@ -8,24 +8,10 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from . import alertes, base, config
+from .calendrier import jour
+from .prix import euros, marge, net  # noqa: F401  (utilisés aussi par ceux qui importent boutique)
 
 DANGER = 24 * 3600   # on prévient quand il reste moins de 24 h
-
-
-def euros(c):
-    return "?" if c is None else ("%s%d,%02d €" % ("-" if c < 0 else "", abs(c) // 100, abs(c) % 100))
-
-
-def jour(t, forme="%d/%m à %Hh%M"):
-    return datetime.fromtimestamp(t, ZoneInfo(config.FUSEAU)).strftime(forme) if t else "?"
-
-
-def net(v):
-    return v["prix"] - v["frais"]
-
-
-def marge(v):
-    return None if v["cout"] is None else net(v) - v["cout"]
 
 
 def _essai(essai):
@@ -200,7 +186,7 @@ def recap():
               "Studio photo : %d article(s), %d photo(s), coût %s" % (st["articles"], st["photos"], euros(st["cout"])),
               "Problèmes en cours : %s" % (len(pb) or "aucun")]
     lignes += ["• " + p["texte"].split("\n")[0] for p in pb[:6]]
-    from . import prix, shein   # importés ici : ils utilisent aussi boutique
-    lignes += prix.lignes_recap()
+    from . import depot_prix, shein   # importés ici : ils utilisent aussi boutique
+    lignes += depot_prix.lignes_recap()
     lignes += shein.lignes_recap()
     return "\n".join(lignes)

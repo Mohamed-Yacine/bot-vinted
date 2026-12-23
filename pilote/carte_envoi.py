@@ -11,7 +11,7 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
-from . import annonce, base, boutique, cartes, champs, prix, stock, vinted
+from . import annonce, base, boutique, cartes, champs, depot_fiches, depot_prix, prix, stock, vinted
 from . import comptes as comptes_, config
 
 FIN = "— fin de l'annonce —"
@@ -39,7 +39,7 @@ def _montrer(a, champ):
 
 
 def texte(a, fiche, notes=()):
-    p, montant = prix.article(fiche["id"], fiche["compte"]), vinted.centimes(a.prix)
+    p, montant = depot_prix.article(fiche["id"], fiche["compte"]), prix.centimes(a.prix)
     lignes = [comptes_.etiquette(fiche), "💶 PRIX SUR VINTED : %s €" % a.prix,                       # règle AC3
               "Achat %s · Plancher %s · Marge %s" % tuple(boutique.euros(x) for x in (p["achat"], p["plancher"], montant - p["achat"])),
               "Pour le changer : ✏️ puis « prix 35 »"] + list(notes) + [""]
@@ -59,9 +59,8 @@ def appliquer(carte):
     a = validee(f["compte"], f["id"])
     if a:
         couleur = f["couleur"] if annonce.couleur_vinted(f["couleur"]) == a.couleur else a.couleur
-        with base.connexion() as c:                       # jamais la matière : la vraie composition ne change pas
-            c.execute("UPDATE fiches SET titre=?,description=?,couleur=? WHERE id=? AND compte=?",
-                      (a.titre, a.description, couleur, f["id"], f["compte"]))
+        # Jamais la matière : la vraie composition ne change pas.
+        depot_fiches.changer(f["compte"], f["id"], titre=a.titre, description=a.description, couleur=couleur)
 
 
 def lire(texte_):
@@ -88,15 +87,14 @@ def _annonce(texte_, photos):
     """La carte (toujours écrite par `texte`, donc propre) → l'annonce à envoyer."""
     v = lire(texte_)
     v["categorie"] = list(champs.CATEGORIES[v["categorie"]])
-    v["prix"] = annonce.prix_texte(vinted.centimes(v["prix"]))
+    v["prix"] = annonce.prix_texte(prix.centimes(v["prix"]))
     v["materiau"] = None if v["materiau"] == champs.AUCUN else v["materiau"]
     return annonce.Annonce(photos=photos, couleur_fiche=v["couleur"], **v)
 
 
 # --- retrouver ----------------------------------------------------------------------------
 def _fiche(compte, article):
-    with base.connexion() as c:
-        f = c.execute("SELECT * FROM fiches WHERE compte=? AND id=?", (compte, article)).fetchone()
+    f = depot_fiches.lire(compte, article)
     return dict(f) if f else None
 
 
@@ -143,7 +141,7 @@ def proposer(compte, article, rouvrir=False):
         return carte["id"]
     if not f or f["statut"] != "prete":
         raise PasPrete("la fiche n'est pas prête : elle a encore un doute, ou elle a été refusée")
-    p, photos = prix.article(article, compte), vinted.photos_de(f)
+    p, photos = depot_prix.article(article, compte), vinted.photos_de(f)
     if not p or not p["prix"] or not p["plancher"]:
         raise PasPrete("je ne connais pas encore son prix d'achat")
     if carte and carte["statut"] == "valide":            # déjà validée un jour : on garde tes modifications
@@ -165,7 +163,7 @@ def corriger(carte, phrase, corriger_texte):
     f = _fiche_de(carte)
     photos = vinted.photos_de(f)
     a, avant, apres = _annonce(carte["texte"], photos), lire(carte["texte"]), lire(corriger_texte(_corps(carte["texte"]), phrase))
-    regles, notes, depart = champs.Regles(f), [], a
+    regles, notes, depart = champs.Regles(f, depot_prix.plancher_de(f["id"], f["compte"])), [], a
     for nom, champ in LIGNES + [("Description", "description")]:
         if apres[champ] == avant[champ]:
             continue
@@ -231,17 +229,17 @@ def validee(compte, article):
     photos = vinted.photos_de(f)
     if _empreinte(photos) != _envoi(compte, article)["photos"]:
         return None
-    a, plancher = _annonce(carte["texte"], photos), champs.plancher_de(article, compte)
-    voulu = vinted.centimes(a.prix)
+    a, plancher = _annonce(carte["texte"], photos), depot_prix.plancher_de(article, compte)
+    voulu = prix.centimes(a.prix)
     if plancher is None or voulu < plancher or a.problemes():
         return None
     # Au premier regard après le ✅, le prix validé devient celui de tout le bot. S'il change ENSUITE (« prix … 35 »),
     # la carte ne dit plus le bon prix : il en faut une nouvelle.
     applique = "carte_prix_applique_%d" % carte["id"]
-    if prix.article(article, compte)["prix"] != voulu:
+    if depot_prix.article(article, compte)["prix"] != voulu:
         if base.lire(applique):
             return None
-        prix.fixer_a_la_main(article, voulu, compte)
+        depot_prix.fixer_a_la_main(article, voulu, compte)
     if not base.lire(applique):
         base.ecrire(applique, "oui")
     return a

@@ -7,6 +7,8 @@ from dataclasses import dataclass
 
 from . import config, redaction_eden, style
 
+CLE_TOUR = "recherche_mots_tour"
+
 
 @dataclass(frozen=True)
 class Compte:
@@ -37,9 +39,15 @@ class Compte:
         return [m if isinstance(m, str) else m[0] for m in getattr(config, self.recherches)
                 if isinstance(m, str) or m[1] in config.TYPES_STUDIO]
 
-    def mots_suivants(self):
-        cle = style.CLE_TOUR + ("" if self.nom == next(iter(config.TAILLE_COMPTE)) else "_" + self.nom)
-        return style.a_tour_de_role(self.mots(), cle)
+    @property
+    def cle_tour(self):
+        """Où est noté le numéro de la prochaine recherche de ce compte (règle S3)."""
+        return CLE_TOUR + ("" if self.nom == next(iter(config.TAILLE_COMPTE)) else "_" + self.nom)
+
+    def mots_du_tour(self, tour):
+        """S3 : « cherche » tout seul prend les mots du compte à tour de rôle."""
+        mots = self.mots()
+        return mots[tour % len(mots)]
 
     def bonne_taille(self, bouton):
         """« 38 (M) » est un M femme : refusé pour un compte homme. Un bouton sans numéro (« M ») passe."""

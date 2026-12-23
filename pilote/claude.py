@@ -3,16 +3,16 @@ import json
 import os
 import subprocess
 
-from . import base, config
+from . import base, config, redaction
 
 ACTIONS = ("aucune", "pause", "reprends")
 
 
-class ErreurClaude(Exception):
+class ErreurClaude(redaction.RedacteurIndisponible):
     pass
 
 
-def _demander(systeme, message, schema, delai=75):
+def demander(systeme, message, schema, delai=75):
     vide = config.DATA / "claude"
     vide.mkdir(parents=True, exist_ok=True)
     env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "LANG")}
@@ -32,7 +32,7 @@ def _demander(systeme, message, schema, delai=75):
 
 
 def regarder(systeme, message, dossier, schema, delai=300):
-    """Comme _demander, mais Claude peut LIRE (seulement lire) les images du dossier donné."""
+    """Comme demander, mais Claude peut LIRE (seulement lire) les images du dossier donné."""
     env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "LANG")}
     try:
         env["CLAUDE_CODE_OAUTH_TOKEN"] = config.JETON_CLAUDE.read_text().strip()
@@ -76,7 +76,7 @@ Il peut aussi taper « annonce <numéro de la fiche> » pour voir, modifier et v
 %s""" % (qui["prenom"], qui["role"], etat)
     fil = "\n".join("%s : %s" % (q, t) for q, t in base.fil(chat_id))
     message = ("Derniers échanges :\n%s\n\n" % fil if fil else "") + "Message à traiter :\n" + texte
-    r = _demander(systeme, message, {
+    r = demander(systeme, message, {
         "type": "object", "required": ["nature", "action", "reponse"], "additionalProperties": False,
         "properties": {"nature": {"enum": ["question", "ordre", "doute"]}, "action": {"enum": list(ACTIONS)},
                        "reponse": {"type": "string"}}})
@@ -88,7 +88,7 @@ Il peut aussi taper « annonce <numéro de la fiche> » pour voir, modifier et v
 
 def corriger(texte, correction):
     """Applique la correction demandée au texte d'une carte."""
-    r = _demander(
+    r = demander(
         "Tu corriges un texte destiné à Vinted. Applique exactement la correction demandée et ne change rien d'autre. "
         "N'ajoute aucune information sur l'article qui ne soit ni dans le texte ni dans la correction. "
         "Renvoie le texte complet corrigé, sans commentaire.",

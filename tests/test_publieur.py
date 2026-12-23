@@ -14,7 +14,7 @@ from unittest import mock
 import test_carte_envoi
 import test_pilote
 from test_pilote import ADNENE, YACINE
-from pilote import base, boutique, carte_envoi, chaine, config, controle_prix, gardien, prix, publication, publieur, rythme, stock, verrou
+from pilote import base, boutique, carte_envoi, chaine, comptes, config, controle_prix, depot_prix, gardien, memoire_rythme, publication, publieur, rythme, stock, verrou
 
 C, ID = test_carte_envoi.COMPTE, test_carte_envoi.ID
 OUI = controle_prix.Verdict(True, "Shein à 10 €")
@@ -97,8 +97,8 @@ class TestReussi(_Base):
         self.assertEqual(self.fiche_()["statut"], "en_ligne")
         self.assertEqual((self.derniere()["etat"], self.derniere()["vinted"]), ("en_ligne", "777"))
         self.assertEqual([(a["id"], a["prix"]) for a in boutique.annonces()], [("777", 2890)])
-        self.assertIsNotNone(prix.article(ID)["publie_le"])
-        self.assertGreater(float(base.lire(rythme.CLE % C)), time.time() + 44 * 60)
+        self.assertIsNotNone(depot_prix.article(ID)["publie_le"])
+        self.assertGreater(float(base.lire(memoire_rythme.CLE % C)), time.time() + 44 * 60)
         self.assertIn("vinted.fr/items/777", self.alertes("en_ligne")[0])
 
     def test_jamais_deux_fois(self):
@@ -138,7 +138,7 @@ class TestRienNePart(_Base):
     def test_prix_plus_tard_tout_le_compte_attend(self):
         self.verdict = controle_prix.Verdict(False, "une visite par heure", time.time() + 1800)
         self.rien()
-        self.assertGreater(float(base.lire(rythme.CLE % C)), time.time() + 1700)
+        self.assertGreater(float(base.lire(memoire_rythme.CLE % C)), time.time() + 1700)
         self.assertEqual(self.alertes("publication"), [])
 
     @mock.patch.object(config, "STOCK_EXIGE", True)  # règle P2 en sommeil depuis le 22/12/2026 (Yacine) : testée allumée
@@ -166,7 +166,7 @@ class TestRienNePart(_Base):
         with mock.patch.object(publieur, "remplir", side_effect=verrou.Occupe("x")):
             self.rien()
         self.assertEqual(self.alertes("publication"), [])
-        self.assertGreater(float(base.lire(rythme.CLE % C)), time.time() + 300)
+        self.assertGreater(float(base.lire(memoire_rythme.CLE % C)), time.time() + 300)
 
     def test_trois_echecs_de_suite_arretent_le_compte(self):
         for i in range(3):
@@ -228,6 +228,15 @@ class TestApresLeClic(_Base):
         self.assertEqual(self.derniere()["etat"], "incertain")
         self.assertFalse(boutique.compte_autorise(C))
         self.assertIn("pas en ligne 1475", self.alertes("compte")[0])
+
+
+class TestQuotaPendantLeClic(_Base):
+    def test_un_clic_sans_reponse_compte_deja(self):
+        vu = []
+        with mock.patch.object(publieur.Publieur, "_en_ligne", side_effect=lambda *a: vu.extend(
+                memoire_rythme.MemoireRythme(C).publications())):
+            self.p_.tour()
+        self.assertEqual(len(vu), 1)
 
 
 class TestComptePasPret(_Base):

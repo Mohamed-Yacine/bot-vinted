@@ -81,16 +81,16 @@ class TestConsignesCoherentes(unittest.TestCase):
         self.assertIn("seule sa tenue change", self.generation("face", serre))
 
     def test_dernier_controle_accepte_le_cadrage_serre(self):
-        from pilote import chaine
+        from pilote import chaine, seance_photo
         with mock.patch.object(chaine.claude, "regarder") as regarder:
-            chaine.controle_final({"titre": "t", "couleur": "c"}, Path("/d"), Path("/d/a.jpg"), Path("/d/b.jpg"))
+            seance_photo.controle_final({"titre": "t", "couleur": "c"}, Path("/d"), Path("/d/a.jpg"), Path("/d/b.jpg"))
         self.assertNotIn("sans visage visible", regarder.call_args.args[1])
         self.assertIn("yeux", regarder.call_args.args[1])
 
 
 class TestVueSurDemande(test_studio_modele._Seance):
     def test_les_autres_photos_ne_sont_pas_oubliees(self):
-        from pilote import chaine
+        from pilote import seance_photo
         self.lancer([])
         art = {"titre": "Cargo", "type": "bas", "controle": "cargo", "photos": [
             {"url": "u1", "angle": "face", "coloris_vendu": True}, {"url": "u2", "angle": "dos", "coloris_vendu": True}]}
@@ -104,7 +104,7 @@ class TestVueSurDemande(test_studio_modele._Seance):
         for verdict in ({"conforme": True, "ecarts": ""}, {"conforme": False, "ecarts": "raté"}):
             r = demande(verdict)
             self.assertEqual([p.stem for p in r["livrees"]], ["dos"] if verdict["conforme"] else [])
-            repris = chaine.reprendre_studio(self.d)
+            repris = seance_photo.reprendre_studio(self.d)
             self.assertEqual([p.stem for p in repris["livrees"]], ["face", "plat", "plat_dos"])   # l'annonce, sans le dos porté
         vues = [v["vue"] for v in json.loads((self.d / "studio.json").read_text())["vues"]]
         self.assertEqual(len(vues), len(set(vues)))

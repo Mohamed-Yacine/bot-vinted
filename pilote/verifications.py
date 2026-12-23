@@ -141,7 +141,7 @@ class Journal:
         entrees.append({"heure": boutique.jour(episode.debut, "%H:%M"), "page": episode.page(),
                         "pages_avant": int(episode.pages_avant)})
         base.ecrire("shein_verifs_journal_" + jour, json.dumps(entrees, ensure_ascii=False))
-        base.ecrire("shein_verifs_" + jour, str(len(entrees)))      # lu par chaine.feu_vert (règle 5)
+        base.ecrire("shein_verifs_" + jour, str(len(entrees)))      # lu par visites_shein.feu_vert (règle 5)
         if len(entrees) > 1:
             base.ecrire("shein_lenteur_" + jour, str(min(4.0, self.lenteur(episode.debut) * 2)))
             alertes.noter("Shein : %d vérifications aujourd'hui, je ralentis le rythme." % len(entrees), "rythme")

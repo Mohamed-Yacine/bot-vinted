@@ -13,7 +13,7 @@ import test_pilote  # noqa: F401
 from test_carte_envoi import COMPTE, ID
 from test_description_liste import FICHE
 from test_pilote import YACINE
-from pilote import annonce, carte_envoi, chaine, claude, prix, redaction
+from pilote import annonce, carte_envoi, claude, depot_prix, redaction, seance_photo
 
 
 def rediger(**change):
@@ -69,8 +69,8 @@ class TestAC2(unittest.TestCase):
         f.update(id="ac2", compte=COMPTE, doutes=[])
         studio = mock.Mock(Ecarte=type("Ecarte", (Exception,), {}))
         studio.fabriquer.side_effect = studio.Ecarte("stop")
-        with mock.patch.object(chaine, "lire_photos", return_value=[{"angle": "face", "fichier": "x", "coloris_vendu": True}]):
-            chaine.photos_et_validation(f, COMPTE, studio)
+        with mock.patch.object(seance_photo, "lire_photos", return_value=[{"angle": "face", "fichier": "x", "coloris_vendu": True}]):
+            seance_photo.photos_et_validation(f, COMPTE, studio)
         self.assertIn("La coupe ample tombe bien", studio.fabriquer.call_args[0][3]["controle"])
 
 
@@ -93,7 +93,7 @@ class TestAC3(test_carte_envoi._Base):
         self.assertNotIn("28,90 €\n", t.split("✏️ Changé")[0])
         self.valide()
         self.assertEqual(carte_envoi.validee(COMPTE, ID).prix, "35,00")
-        self.assertEqual(prix.article(ID, COMPTE)["prix"], 3500)
+        self.assertEqual(depot_prix.article(ID, COMPTE)["prix"], 3500)
 
     def test_claude_ne_voit_que_l_annonce(self):
         """Un seul prix sous ses yeux : il ne peut pas changer celui du haut en oubliant le vrai."""

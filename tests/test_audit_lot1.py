@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 import test_pilote  # noqa: F401
-from pilote import base, boutique, cartes, chaine, claude, config, prix, redaction, shein
+from pilote import base, boutique, cartes, chaine, claude, config, depot_fiches, depot_prix, redaction, seance_photo, shein, visites_shein
 from test_chaine import FICHE, FauxStudio
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -40,12 +40,12 @@ def statut(i):
 class TestL1DouteTresLong(unittest.TestCase):
     def test_fiche_gardee_et_carte_envoyee(self):
         i = ident()
-        prix.creer(i, "Cargo vert", COMPTE)
-        prix.releve(i, 1056, "M")
+        depot_prix.creer(i, "Cargo vert", COMPTE)
+        depot_prix.releve(i, 1056, "M")
         f = dict(FICHE, id=i, compte=COMPTE, url="u", photos_page=["u1"], doutes=[], remarques=["r" * 900])
-        with mock.patch.object(chaine, "lire_photos", return_value=[{"url": "u1", "angle": "face", "coloris_vendu": True}]), \
+        with mock.patch.object(seance_photo, "lire_photos", return_value=[{"url": "u1", "angle": "face", "coloris_vendu": True}]), \
              mock.patch.object(claude, "regarder", return_value={"conforme": False, "couleur_ok": True, "raison": "écart. " * 900}):
-            f, _, _ = chaine.photos_et_validation(f, COMPTE, studio_mod=FauxStudio())
+            f, _, _ = seance_photo.photos_et_validation(f, COMPTE, studio_mod=FauxStudio())
         texte = cartes.lire(f["carte"])["texte"]
         self.assertEqual(statut(i), "doute")
         self.assertLessEqual(len(texte), cartes.TEXTE_MAX)
@@ -57,8 +57,8 @@ class TestL2Pannes(unittest.TestCase):
         self.messages = []
 
     def traiter(self, ids, photos, a_faire=10):
-        with mock.patch.object(redaction, "rediger", side_effect=lambda a: dict(FICHE, doutes=[], remarques=[])), \
-             mock.patch.object(chaine, "photos_et_validation", side_effect=photos):
+        with mock.patch.object(redaction, "rediger", side_effect=lambda a, **k: dict(FICHE, doutes=[], remarques=[])), \
+             mock.patch.object(seance_photo, "photos_et_validation", side_effect=photos):
             return chaine.traiter([article(i) for i in ids], COMPTE, lambda t, photo=None: self.messages.append(t), a_faire)
 
     def test_une_panne_garde_la_fiche_et_continue(self):
@@ -68,7 +68,7 @@ class TestL2Pannes(unittest.TestCase):
             if f["id"] == a:
                 raise OSError("réseau coupé")
             f = dict(f, statut="prete")
-            chaine.enregistrer(f)
+            depot_fiches.enregistrer(f)
             return f, "texte", None
         self.traiter([a, b], photos)
         self.assertEqual(statut(a), "redigee")               # reprise à la prochaine recherche
@@ -78,9 +78,9 @@ class TestL2Pannes(unittest.TestCase):
     def test_enregistree_avant_d_etre_vue(self):
         i = ident()
         ordre = []
-        vrai = chaine.enregistrer
-        with mock.patch.object(redaction, "rediger", side_effect=lambda a: dict(FICHE, doutes=[], remarques=[])), \
-             mock.patch.object(chaine, "enregistrer", side_effect=lambda f: (ordre.append("fiche"), vrai(f))), \
+        vrai = depot_fiches.enregistrer
+        with mock.patch.object(redaction, "rediger", side_effect=lambda a, **k: dict(FICHE, doutes=[], remarques=[])), \
+             mock.patch.object(depot_fiches, "enregistrer", side_effect=lambda f: (ordre.append("fiche"), vrai(f))), \
              mock.patch.object(shein, "marquer_vu", side_effect=lambda *a: ordre.append("vu")):
             chaine.preparer(article(i), COMPTE)
         self.assertEqual(ordre, ["fiche", "vu"])
@@ -94,15 +94,15 @@ class TestL2Pannes(unittest.TestCase):
 
     def test_une_fiche_en_attente_illisible_ne_bloque_pas_la_recherche(self):
         i, lus = ident(), []
-        chaine.enregistrer({"id": i, "compte": "lot1", "statut": "redigee", "url": "https://fr.shein.com/x-p-1.html", "titre": "Cargo"})
+        depot_fiches.enregistrer({"id": i, "compte": "lot1", "statut": "redigee", "url": "https://fr.shein.com/x-p-1.html", "titre": "Cargo"})
 
         def chercher(mots, compte, page=None):
             lus.append(mots)
             if mots.startswith("http"):
                 raise ValueError("page illisible")
             return []
-        with mock.patch.dict(config.TAILLE_COMPTE, {"lot1": "M"}), mock.patch.object(chaine, "feu_vert", return_value=(True, None, "")), \
-             mock.patch.object(chaine, "noter_recherche"), mock.patch.object(shein, "chercher", side_effect=chercher):
+        with mock.patch.dict(config.TAILLE_COMPTE, {"lot1": "M"}), mock.patch.object(visites_shein, "feu_vert", return_value=(True, None, "")), \
+             mock.patch.object(visites_shein, "noter_recherche"), mock.patch.object(shein, "chercher", side_effect=chercher):
             chaine.chercher("cargo", "lot1", lambda t, photo=None: None)
         self.assertEqual(lus[-1], "cargo")
         self.assertEqual(statut(i), "redigee")
@@ -172,8 +172,8 @@ class TestL3CodexFige(unittest.TestCase):
 
     def test_la_chaine_continue(self):
         a, b, messages = ident(), ident() + "1", []
-        with mock.patch.object(redaction, "rediger", side_effect=lambda x: dict(FICHE, doutes=[], remarques=[])), \
-             mock.patch.object(chaine, "photos_et_validation", side_effect=studio.Panne("Codex ne répond plus")) as photos:
+        with mock.patch.object(redaction, "rediger", side_effect=lambda x, **k: dict(FICHE, doutes=[], remarques=[])), \
+             mock.patch.object(seance_photo, "photos_et_validation", side_effect=studio.Panne("Codex ne répond plus")) as photos:
             reste = chaine.traiter([article(a), article(b)], COMPTE, lambda t, photo=None: messages.append(t), 5)
         self.assertEqual(photos.call_count, 1)                # Codex en panne : inutile d'insister sur le suivant
         self.assertEqual((statut(a), statut(b)), ("redigee", "redigee"))
@@ -191,10 +191,10 @@ class TestMinuit(unittest.TestCase):
         base.ecrire("shein_verifs_2027-03-10", "3")
         self.addCleanup(base.ecrire, "shein_verifs_2027-03-10", "0")
         with mock.patch.object(base, "lire", side_effect=lambda c, d=None, vrai=base.lire: "0" if c == "shein_derniere" else vrai(c, d)):
-            ok, quand, _ = chaine.feu_vert(h(11, 0, 55))
+            ok, quand, _ = visites_shein.feu_vert(h(11, 0, 55))
             self.assertFalse(ok)
             self.assertEqual(boutique.jour(quand, "%d %H:%M"), "11 09:00")
-            self.assertTrue(chaine.feu_vert(h(11, 9, 5))[0])
+            self.assertTrue(visites_shein.feu_vert(h(11, 9, 5))[0])
 
 
 if __name__ == "__main__":

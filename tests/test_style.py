@@ -11,7 +11,7 @@ import unittest
 from unittest import mock
 
 import test_pilote  # noqa: F401  (prépare une base de test)
-from pilote import aiguillage, base, config, shein, style
+from pilote import aiguillage, base, chaine, comptes, config, shein, style
 
 
 class TestS1S2Verdict(unittest.TestCase):
@@ -60,7 +60,7 @@ class TestS1S2Verdict(unittest.TestCase):
 
 class TestS3MotsParDefaut(unittest.TestCase):
     def setUp(self):
-        base.ecrire(style.CLE_TOUR, "")
+        base.ecrire(comptes.CLE_TOUR, "")
 
     def test_cherche_seul(self):
         comptes = {"vittoria_nike": "M"}
@@ -68,7 +68,7 @@ class TestS3MotsParDefaut(unittest.TestCase):
         self.assertEqual(aiguillage.ordre_cherche("Cherche", comptes), ("", "vittoria_nike"))
 
     def test_a_tour_de_role(self):
-        vus = [style.mots_suivants() for _ in range(len(config.MOTS_RECHERCHE) + 1)]
+        vus = [chaine.mots_suivants("vittoria_nike") for _ in range(len(config.MOTS_RECHERCHE) + 1)]
         self.assertEqual(vus[:-1], config.MOTS_RECHERCHE)
         self.assertEqual(vus[-1], config.MOTS_RECHERCHE[0])
         self.assertIn("pantalon cargo parachute femme", config.MOTS_RECHERCHE)

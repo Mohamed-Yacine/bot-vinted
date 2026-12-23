@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest import mock
 
 import test_pilote  # noqa: F401  (base de test)
-from pilote import aiguillage, base, boutique, cartes, chaine, claude, config, prix, redaction, shein
+from pilote import aiguillage, base, boutique, cartes, chaine, claude, config, depot_fiches, depot_prix, redaction, seance_photo, shein
 
 
 class FaussePage:
@@ -166,7 +166,7 @@ class TestRampe(unittest.TestCase):
     def test_besoin_tient_compte_des_fiches_pretes(self):
         with mock.patch.dict(config.DEBUT_COMPTES, {"r2": "2020-01-01"}):
             self.assertEqual(chaine.besoin("r2"), 5)
-            chaine.enregistrer({"id": "p%d" % time.time_ns(), "compte": "r2", "statut": "prete"})
+            depot_fiches.enregistrer({"id": "p%d" % time.time_ns(), "compte": "r2", "statut": "prete"})
             self.assertEqual(chaine.besoin("r2"), 4)
 
 
@@ -174,7 +174,7 @@ class TestCartesDoute(unittest.TestCase):
     def test_carte_refusee_libere_la_place(self):
         with mock.patch.dict(config.DEBUT_COMPTES, {"r3": "2020-01-01"}):
             n = cartes.creer("fiche", "doute test")
-            chaine.enregistrer({"id": "d%d" % time.time_ns(), "compte": "r3", "statut": "doute", "carte": n})
+            depot_fiches.enregistrer({"id": "d%d" % time.time_ns(), "compte": "r3", "statut": "doute", "carte": n})
             self.assertEqual(chaine.besoin("r3"), 4)
             cartes.changer(n, "a_envoyer", "refuse")
             self.assertEqual(chaine.besoin("r3"), 5)
@@ -206,14 +206,14 @@ class FauxStudio:
 class TestValidation(unittest.TestCase):
     def fiche(self):
         i = "v%d" % time.time_ns()
-        prix.creer(i, "Cargo vert", "vittoria_nike")
-        prix.releve(i, 1056, "M")
+        depot_prix.creer(i, "Cargo vert", "vittoria_nike")
+        depot_prix.releve(i, 1056, "M")
         return dict(FICHE, id=i, compte="vittoria_nike", url="u", photos_page=["u1"], doutes=[])
 
     def lancer(self, f, final, studio=None):
-        with mock.patch.object(chaine, "lire_photos", return_value=[{"url": "u1", "angle": "face", "coloris_vendu": True}]), \
+        with mock.patch.object(seance_photo, "lire_photos", return_value=[{"url": "u1", "angle": "face", "coloris_vendu": True}]), \
              mock.patch.object(claude, "regarder", return_value=final):
-            return chaine.photos_et_validation(f, "vittoria_nike", studio_mod=studio or FauxStudio())
+            return seance_photo.photos_et_validation(f, "vittoria_nike", studio_mod=studio or FauxStudio())
 
     def test_sans_doute_acceptee_seule(self):
         f, texte, planche = self.lancer(self.fiche(), {"conforme": True, "couleur_ok": True, "raison": ""})
@@ -234,16 +234,16 @@ class TestValidation(unittest.TestCase):
 
     def test_claude_ne_repond_pas_doute(self):
         f = self.fiche()
-        with mock.patch.object(chaine, "lire_photos", return_value=[{"url": "u1", "angle": "face", "coloris_vendu": True}]), \
+        with mock.patch.object(seance_photo, "lire_photos", return_value=[{"url": "u1", "angle": "face", "coloris_vendu": True}]), \
              mock.patch.object(claude, "regarder", side_effect=claude.ErreurClaude("x")):
-            f, _, _ = chaine.photos_et_validation(f, "vittoria_nike", studio_mod=FauxStudio())
+            f, _, _ = seance_photo.photos_et_validation(f, "vittoria_nike", studio_mod=FauxStudio())
         self.assertEqual(f["statut"], "doute")
 
     def test_pas_de_face_article_saute_sans_studio(self):
         studio = FauxStudio()
         studio.fabriquer = mock.Mock(side_effect=AssertionError("le studio ne doit pas tourner"))
-        with mock.patch.object(chaine, "lire_photos", return_value=[{"url": "u1", "angle": "detail", "coloris_vendu": True}]):
-            f, _, planche = chaine.photos_et_validation(self.fiche(), "vittoria_nike", studio_mod=studio)
+        with mock.patch.object(seance_photo, "lire_photos", return_value=[{"url": "u1", "angle": "detail", "coloris_vendu": True}]):
+            f, _, planche = seance_photo.photos_et_validation(self.fiche(), "vittoria_nike", studio_mod=studio)
         self.assertEqual(f["statut"], "ecartee")
         self.assertIsNone(planche)
 
@@ -264,13 +264,13 @@ class TestFichesEnAttente(unittest.TestCase):
         with mock.patch.dict(config.DEBUT_COMPTES, {"r4": "2020-01-01"}), \
              mock.patch.dict(config.TAILLE_COMPTE, {"r4": "M"}), \
              mock.patch.object(shein, "chercher", side_effect=lambda mots, compte, page=None: appels.append(mots) or []):
-            chaine.enregistrer({"id": "w%d" % time.time_ns(), "compte": "r4", "statut": "redigee",
+            depot_fiches.enregistrer({"id": "w%d" % time.time_ns(), "compte": "r4", "statut": "redigee",
                                 "url": "https://fr.shein.com/x-p-555.html", "titre": "Cargo en attente"})
             chaine.chercher("cargo", "r4", lambda t, photo=None: messages.append(t))
         self.assertEqual(appels[0], "https://fr.shein.com/x-p-555.html")   # la fiche en attente passe d'abord
         self.assertEqual(appels[1], "cargo")
         self.assertTrue(any("finis la fiche" in m for m in messages))
-        self.assertEqual(chaine.fiches("r4", "redigee"), [])              # plus dispo : abandonnée proprement
+        self.assertEqual(depot_fiches.fiches("r4", "redigee"), [])              # plus dispo : abandonnée proprement
 
 
 class TestDoubleDecision(unittest.TestCase):

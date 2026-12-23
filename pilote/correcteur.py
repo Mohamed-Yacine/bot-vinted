@@ -21,7 +21,9 @@ IGNORES = (".venv", "data", "logs", "images", "images_test", ".git", ".claude", 
 PERMIS = re.compile(r"(pilote/|tests/)?[a-z0-9_]+\.py")
 PROTEGES = {"pilote/alertes.py", "pilote/envoi.py", "pilote/correcteur.py", "pilote/config.py", "pilote/brancher.py", "pilote/claude.py",
             "pilote/publieur.py", "pilote/publication.py", "pilote/carte_envoi.py", "pilote/champs.py", "pilote/gardien.py",
-            "pilote/rythme.py", "pilote/stock.py", "pilote/vinted.py", "pilote/controle_prix.py", "pilote/prix.py"}
+            "pilote/rythme.py", "pilote/stock.py", "pilote/vinted.py", "pilote/controle_prix.py", "pilote/prix.py",
+            "pilote/depot_prix.py", "pilote/recalage.py", "pilote/memoire_rythme.py",
+            "pilote/depot_fiches.py", "pilote/visites_shein.py", "pilote/limites_shein.py", "pilote/calendrier.py"}
 VERDICTS = {"faux_echec": "Fausse alerte", "hors_code": "Le code n'est pas en cause", "corrige": "Corrigé dans le code",
             "non_trouve": "Cause non trouvée"}
 

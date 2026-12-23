@@ -19,7 +19,7 @@ from unittest import mock
 from zoneinfo import ZoneInfo
 
 import test_pilote  # noqa: F401  (base de test)
-from pilote import adspower, alertes, base, boutique, chaine, config, shein
+from pilote import adspower, alertes, base, boutique, chaine, config, shein, visites_shein
 
 PARIS = ZoneInfo("Europe/Paris")
 
@@ -127,25 +127,25 @@ class TestRythme(unittest.TestCase):
         raz()
 
     def test_premiere_recherche_autorisee(self):
-        self.assertEqual(chaine.feu_vert(heure(10)), (True, None, ""))
+        self.assertEqual(visites_shein.feu_vert(heure(10)), (True, None, ""))
 
     def test_une_par_heure(self):
-        chaine.noter_recherche(heure(10))
-        ok, quand, raison = chaine.feu_vert(heure(10, 20))
+        visites_shein.noter_recherche(heure(10))
+        ok, quand, raison = visites_shein.feu_vert(heure(10, 20))
         self.assertFalse(ok)
         self.assertEqual(quand, heure(11))
-        self.assertTrue(chaine.feu_vert(heure(11, 1))[0])
+        self.assertTrue(visites_shein.feu_vert(heure(11, 1))[0])
 
     def test_vingt_par_jour(self):
         """6 par jour jusqu'au 22/12/2026 ; Yacine est passé à 20, pour tous les comptes ensemble."""
         for minute in range(20):
-            chaine.noter_recherche(heure(9, minute))
-        ok, quand, raison = chaine.feu_vert(heure(20))
+            visites_shein.noter_recherche(heure(9, minute))
+        ok, quand, raison = visites_shein.feu_vert(heure(20))
         self.assertFalse(ok)
         self.assertEqual(datetime.fromtimestamp(quand, PARIS).strftime("%d %H:%M"), "22 09:00")
 
     def test_trop_tot_programmee_puis_lancee(self):
-        chaine.noter_recherche(heure(10))
+        visites_shein.noter_recherche(heure(10))
         messages = []
         with mock.patch.object(shein, "chercher") as chercher:
             chaine.chercher("cargo", "vittoria_nike", lambda t, photo=None: messages.append(t), maintenant=heure(10, 30))
@@ -158,7 +158,7 @@ class TestRythme(unittest.TestCase):
     def test_trois_verifications_arret_jusqu_au_lendemain(self):
         for h in (9, 11, 13):
             shein.noter_verification("https://fr.shein.com/pdsearch/x/", 3, maintenant=heure(h))
-        ok, quand, raison = chaine.feu_vert(heure(15))
+        ok, quand, raison = visites_shein.feu_vert(heure(15))
         self.assertFalse(ok)
         self.assertIn("vérification", raison)
         self.assertEqual(datetime.fromtimestamp(quand, PARIS).strftime("%d %H:%M"), "22 09:00")

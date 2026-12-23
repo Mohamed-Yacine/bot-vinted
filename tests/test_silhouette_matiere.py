@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 import test_pilote  # noqa: F401
-from pilote import annonce, chaine, redaction
+from pilote import annonce, carte_fiche, redaction
 from test_chaine import FICHE as FICHE_C
 from test_description_liste import FICHE
 from test_studio_modele import studio
@@ -41,7 +41,7 @@ class TestDS3(unittest.TestCase):
         self.assertEqual(l, ["• Matière : 100 % polyester, fluide, légère, solide et qui sèche vite"])      # AC1 (22/12/2026) : la fibre est dite ici…
         self.assertEqual(f["matiere"], "100 % polyester")                         # la vérité reste dans la fiche…
         self.assertIsNone(annonce.depuis_fiche(f, 3090, ["/p/face.png"]).materiau)              # … et la case Vinted reste vide
-        self.assertIn("Matière : 100 % polyester", chaine.texte_fiche(dict(FICHE_C, id="zz")))      # … et sur la carte
+        self.assertIn("Matière : 100 % polyester", carte_fiche.texte_fiche(dict(FICHE_C, id="zz")))      # … et sur la carte
 
     def test_polyester_majoritaire(self):
         self.assertIn("sèche vite", liste(matiere="97 % polyester, 3 % élasthanne")[1][0])

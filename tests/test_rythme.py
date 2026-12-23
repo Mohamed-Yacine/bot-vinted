@@ -13,7 +13,7 @@ from unittest import mock
 from zoneinfo import ZoneInfo
 
 import test_pilote
-from pilote import annonce, base, boutique, chaine, config, publication, rythme
+from pilote import annonce, base, boutique, chaine, config, memoire_rythme, publication, rythme
 
 C = "vittoria_nike"
 
@@ -31,10 +31,10 @@ class _Base(unittest.TestCase):
 
     def publier(self, t, compte=C):
         boutique.annonce_publiee("a%s%s" % (compte, t), compte, "Cargo", 3000, publiee_le=t)
-        rythme.Rythme(compte).noter_passage(t)
+        memoire_rythme.rythme_de(compte).noter_passage(t)
 
     def permis(self, t, compte=C):
-        return rythme.Rythme(compte).permis(t)
+        return memoire_rythme.rythme_de(compte).permis(t)
 
 
 class TestP4(_Base):
@@ -47,15 +47,15 @@ class TestP4(_Base):
         self.assertTrue(self.permis(h(10, 14))[0])
 
     def test_l_ouverture_change_chaque_jour_mais_pas_dans_la_journee(self):
-        ouvertures = [rythme.Rythme(C).ouverture(h(j, 12)) for j in range(1, 15)]
+        ouvertures = [memoire_rythme.rythme_de(C).ouverture(h(j, 12)) for j in range(1, 15)]
         self.assertGreater(len({quand(o).strftime("%H:%M") for o in ouvertures}), 5)
         self.assertTrue(all(quand(o).hour == 9 for o in ouvertures))
-        self.assertEqual(rythme.Rythme(C).ouverture(h(3, 12)), rythme.Rythme(C).ouverture(h(3, 20)))
-        self.assertNotEqual(rythme.Rythme(C).ouverture(h(3, 12)), rythme.Rythme("autre").ouverture(h(3, 12)))
+        self.assertEqual(memoire_rythme.rythme_de(C).ouverture(h(3, 12)), memoire_rythme.rythme_de(C).ouverture(h(3, 20)))
+        self.assertNotEqual(memoire_rythme.rythme_de(C).ouverture(h(3, 12)), memoire_rythme.rythme_de("autre").ouverture(h(3, 12)))
 
     def test_ecart_irregulier_et_garde_en_memoire(self):
         ecarts = set()
-        base_ = mock.patch.object(chaine, "permises", return_value=9)      # l'écart seul, sans la rampe
+        base_ = mock.patch.object(rythme.Rythme, "permises", return_value=9)      # l'écart seul, sans la rampe
         base_.start(), self.addCleanup(base_.stop)
         for j in range(1, 20):
             self.publier(h(j, 11))
@@ -93,7 +93,7 @@ class TestP4(_Base):
     def test_les_comptes_ne_se_melangent_pas(self):
         self.publier(h(10, 11))
         self.assertTrue(self.permis(h(10, 11, 5), "autre_compte")[0])
-        self.assertIsNone(base.lire(rythme.CLE % "autre_compte"))
+        self.assertIsNone(base.lire(memoire_rythme.CLE % "autre_compte"))
 
     def test_le_retard_ne_part_pas_en_rafale(self):
         self.publier(h(10, 11))

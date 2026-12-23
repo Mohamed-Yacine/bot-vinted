@@ -2,7 +2,7 @@
 import unittest
 
 import test_pilote  # noqa: F401
-from pilote import annonce, prix, redaction, vinted
+from pilote import annonce, depot_prix, redaction, vinted
 from test_annonce import FICHE as FICHE_A
 from test_description_liste import FICHE
 
@@ -94,8 +94,8 @@ class TestAnnonce(unittest.TestCase):
 
 class TestBaisseSansPlancher(unittest.TestCase):
     def test_refusee(self):
-        prix.creer("sans_plancher", "Cargo sans plancher")
-        self.assertFalse(prix.baisse_verifiee("sans_plancher", 100, 100))
+        depot_prix.creer("sans_plancher", "Cargo sans plancher")
+        self.assertFalse(depot_prix.baisse_verifiee("sans_plancher", 100, 100))
 
 
 if __name__ == "__main__":

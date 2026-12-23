@@ -4,7 +4,7 @@ import unittest
 from unittest import mock
 
 import test_pilote  # noqa: F401
-from pilote import base, cartes, chaine, config, prix, shein, vinted
+from pilote import base, carte_fiche, cartes, config, depot_fiches, depot_prix, shein, vinted
 from test_chaine import FICHE
 
 
@@ -16,12 +16,12 @@ def valider(n):
 class TestCrayon(unittest.TestCase):
     def setUp(self):
         self.id = "cr%d" % time.time_ns()
-        prix.creer(self.id, "Cargo %s" % self.id, "crayon")
-        prix.releve(self.id, 1100, "M")
+        depot_prix.creer(self.id, "Cargo %s" % self.id, "crayon")
+        depot_prix.releve(self.id, 1100, "M")
         self.f = dict(FICHE, id=self.id, compte="crayon", remarques=[], statut="doute", doute="couleur ?\n\nbizarre",
                       description="Un cargo ample.\n\n• Couleur : vert kaki\n\n✨ Facile à porter")
-        self.f["carte"] = chaine.carte_doute(self.f, chaine.texte_fiche(self.f))
-        chaine.enregistrer(self.f)
+        self.f["carte"] = carte_fiche.carte_doute(self.f, carte_fiche.texte_fiche(self.f))
+        depot_fiches.enregistrer(self.f)
 
     def corriger(self, *remplacements):
         n = self.f["carte"]
@@ -38,10 +38,10 @@ class TestCrayon(unittest.TestCase):
 
     def test_la_correction_arrive_dans_la_fiche(self):
         n = self.corriger(("vert kaki", "noir"), ("Un cargo ample.", "Un cargo très ample."))
-        chaine.suivre_cartes("crayon")
+        carte_fiche.suivre_cartes("crayon")
         self.assertEqual(self.fiche()["statut"], "doute")                 # la nouvelle carte attend encore
         valider(n)
-        chaine.suivre_cartes("crayon")
+        carte_fiche.suivre_cartes("crayon")
         f = self.fiche()
         self.assertEqual((f["statut"], f["couleur"], f["taille"]), ("prete", "noir", "M / 38"))
         self.assertEqual(f["description"], "Un cargo très ample.\n\n• Couleur : noir\n\n✨ Facile à porter")
@@ -52,20 +52,20 @@ class TestCrayon(unittest.TestCase):
         cartes.changer(n, "a_envoyer", "en_correction")
         n2 = cartes.remplacer(n, "encore", cartes.lire(n)["texte"].replace("noir", "beige"), "yacine")
         valider(n2)
-        chaine.suivre_cartes("crayon")
+        carte_fiche.suivre_cartes("crayon")
         self.assertEqual(self.fiche()["couleur"], "beige")
 
     def test_prix_corrige(self):
         n = self.corriger(("Prix affiché 30,90", "Prix affiché 25,90"))
         valider(n)
-        chaine.suivre_cartes("crayon")
-        self.assertEqual(prix.article(self.id)["prix"], 2590)
+        carte_fiche.suivre_cartes("crayon")
+        self.assertEqual(depot_prix.article(self.id)["prix"], 2590)
 
     def test_prix_sous_le_plancher_reste_en_doute(self):
         n = self.corriger(("Prix affiché 30,90", "Prix affiché 12,00"))
         valider(n)
-        chaine.suivre_cartes("crayon")
-        self.assertEqual(prix.article(self.id)["prix"], 3090)
+        carte_fiche.suivre_cartes("crayon")
+        self.assertEqual(depot_prix.article(self.id)["prix"], 3090)
         nouvelle = cartes.lire(self.fiche()["carte"])
         self.assertEqual(self.fiche()["statut"], "doute")
         self.assertNotEqual(nouvelle["id"], n)                            # une nouvelle carte explique pourquoi
@@ -74,7 +74,7 @@ class TestCrayon(unittest.TestCase):
     def test_nouvelle_version_refusee(self):
         n = self.corriger(("vert kaki", "noir"))
         cartes.changer(n, "a_envoyer", "refuse")
-        chaine.suivre_cartes("crayon")
+        carte_fiche.suivre_cartes("crayon")
         self.assertEqual(self.fiche()["statut"], "refusee")
 
 
@@ -103,7 +103,7 @@ class TestRuptures(unittest.TestCase):
 class TestFicheChoisie(unittest.TestCase):
     def test_jamais_une_fiche_refusee(self):
         for s in ("refusee", "ecartee"):
-            chaine.enregistrer({"id": "ref_" + s, "compte": "choix", "titre": "Cargo rouge", "statut": s})
+            depot_fiches.enregistrer({"id": "ref_" + s, "compte": "choix", "titre": "Cargo rouge", "statut": s})
         with self.assertRaises(vinted.Abandon):
             vinted.trouver_fiche("choix", "cargo rouge")
 

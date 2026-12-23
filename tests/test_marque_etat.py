@@ -8,7 +8,7 @@
 import unittest
 
 import test_pilote  # noqa: F401  (base de test)
-from pilote import chaine, config, redaction
+from pilote import carte_fiche, config, redaction
 
 FICHE_BRUTE = {
     "est_cargo": True, "titre": "Pantalon cargo parachute vert kaki M", "type": "bas", "taille": "M / 38",
@@ -69,7 +69,7 @@ class TestE2Marque(unittest.TestCase):
             self.assertTrue(redaction.phrases_interdites(phrase), phrase)
 
     def test_la_carte_affiche_la_bonne_marque(self):
-        ligne = chaine.texte_fiche({"titre": "T", "description": "d", "taille": "M / 38", "couleur": "vert",
+        ligne = carte_fiche.texte_fiche({"titre": "T", "description": "d", "taille": "M / 38", "couleur": "vert",
                                     "matiere": "100 % polyester", "marque": "Sans marque", "id": "zz"})
         self.assertIn("Marque : Sans marque", ligne)
         self.assertNotIn("Marque : Shein", ligne)

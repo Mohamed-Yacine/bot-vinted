@@ -5,7 +5,7 @@ RIEN n'est publié ici. Coupée par défaut ; seul « on » en toutes lettres ou
 import time
 from collections import namedtuple
 
-from . import alertes, base, boutique, carte_envoi, cartes, chaine, comptes, config, rythme, stock
+from . import alertes, base, boutique, carte_envoi, carte_fiche, cartes, comptes, config, depot_fiches, memoire_rythme, stock
 
 CLE = "publication"
 
@@ -33,8 +33,8 @@ def publiables(compte):
     """Les fiches prêtes (et en stock, si config.STOCK_EXIGE), si la publication est ouverte. Sinon rien. Il leur manque encore TON accord."""
     if not ouverte():
         return []
-    chaine.suivre_cartes(compte)
-    return [f for f in chaine.fiches(compte, "prete") if not config.STOCK_EXIGE or stock.combien(compte, f["id"]) > 0]
+    carte_fiche.suivre_cartes(compte)
+    return [f for f in depot_fiches.fiches(compte, "prete") if not config.STOCK_EXIGE or stock.combien(compte, f["id"]) > 0]
 
 
 def a_envoyer(compte):
@@ -58,7 +58,7 @@ def de_cote(compte, article):
 
 def a_trancher(compte):
     """Les fiches dont on ne sait pas si elles sont en ligne : rien d'autre ne part tant que Yacine n'a pas répondu."""
-    return chaine.fiches(compte, "a_verifier")
+    return depot_fiches.fiches(compte, "a_verifier")
 
 
 def plus_bon(compte, fiche, annonce):
@@ -67,7 +67,7 @@ def plus_bon(compte, fiche, annonce):
         return "la publication vient d'être coupée"
     if not boutique.compte_autorise(compte):
         return "le compte vient d'être arrêté"
-    ok, _, raison = rythme.Rythme(compte).permis(time.time())
+    ok, _, raison = memoire_rythme.rythme_de(compte).permis(time.time())
     if not ok:
         return raison
     if not any(f["id"] == fiche["id"] and a == annonce for f, a in a_envoyer(compte)):
@@ -93,7 +93,7 @@ def depart(compte, maintenant=None):
                       % ((stock.reference(a_trancher(compte)[0]),) * 2))
     if not boutique.compte_autorise(compte):
         return Depart(None, None, None, "le compte est arrêté, écris « compte ok » quand tu l'as débloqué")
-    ok, quand, raison = rythme.Rythme(compte).permis(maintenant)
+    ok, quand, raison = memoire_rythme.rythme_de(compte).permis(maintenant)
     if not ok:
         return Depart(None, None, quand, raison)
     prets = a_envoyer(compte)
@@ -129,8 +129,8 @@ def proposer_cartes():
     if libres <= 0:
         return
     for compte in config.TAILLE_COMPTE:
-        chaine.suivre_cartes(compte)
-        for f in chaine.fiches(compte, "prete"):
+        carte_fiche.suivre_cartes(compte)
+        for f in depot_fiches.fiches(compte, "prete"):
             if libres <= 0:
                 return
             if de_cote(compte, f["id"]) or carte_envoi.deja_partie(compte, f["id"]) or not _attend_une_carte(f):

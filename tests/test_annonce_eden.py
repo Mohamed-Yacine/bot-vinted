@@ -9,7 +9,7 @@ from unittest import mock
 
 import references_compte
 import test_pilote  # noqa: F401
-from pilote import annonce, champs, chaine, comptes, redaction, redaction_eden
+from pilote import annonce, chaine, champs, comptes, redaction, redaction_eden
 from test_studio_modele import studio
 
 VELOURS = {"est_cargo": True, "titre": "Pantalon large velours côtelé noir PAVTROS homme M", "type": "bas", "taille": "M / 48",
@@ -31,7 +31,7 @@ class TestRedaction(unittest.TestCase):
             return dict(VELOURS, **change)
         a = {"produit": "re_%s_%d" % (compte, len(change)), "taille": "M", "bouton_taille": "48 (M)", "prix": 1399, "photos": ["p"],
              "url": "u", "texte": "."}
-        with mock.patch.object(redaction.claude, "_demander", side_effect=demander):
+        with mock.patch.object(chaine.claude, "demander", side_effect=demander):
             return chaine.preparer(a, compte), vus
 
     def test_chacun_sa_consigne(self):

@@ -9,6 +9,7 @@ pause, alerte unique, Yacine la passe sur « Voir l'écran du serveur », repris
 """
 import contextlib
 import json
+import logging
 import random
 import re
 import sys
@@ -66,6 +67,7 @@ def creer_profil():
     return uid, not existants
 
 
+journal = logging.getLogger("pilote")
 PAGES_OUVERTES = [0]   # pages chargées depuis le début de la séance (pour le journal des vérifications)
 
 
@@ -298,8 +300,8 @@ def garder_copie(produit, html, garder=30):
         (d / ("%s.html" % produit)).write_text(html)
         for vieux in sorted(d.glob("*.html"), key=lambda f: f.stat().st_mtime)[:-garder]:
             vieux.unlink()
-    except OSError:
-        pass
+    except OSError as e:                  # la copie ne sert qu'aux tests : la recherche continue
+        journal.warning("page Shein %s pas gardée : %s", produit, e)
 
 
 def lire_prix(texte):

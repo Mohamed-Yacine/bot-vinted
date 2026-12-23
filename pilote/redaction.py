@@ -6,9 +6,12 @@ Règles (CLAUDE.md) : marque « Sans marque » (jamais inventée, règle E2) ; �
 vendeuse, sans « la fiche dit », « selon le vendeur », « le tableau indique », « demandez-moi avant d'acheter » ;
 si deux infos se contredisent, le tableau des tailles gagne, sinon on n'en parle pas. Rien d'inventé.
 """
+import logging
 import re
 
-from . import claude, config
+from . import config
+
+journal = logging.getLogger("pilote")
 
 INTERDITS = [
     r"\bla fiche\b", r"\bselon\b", r"d'apr[èe]s (le|la|les) (tableau|fiche|fournisseur|vendeu|photo)",
@@ -76,6 +79,10 @@ Y2K, gorpcore, vintage 90 ; tailles S et M), à partir du texte d'une page produ
 
 class ErreurRedaction(Exception):
     pass
+
+
+class RedacteurIndisponible(Exception):
+    """Celui qui écrit les textes (aujourd'hui Claude) n'a pas répondu."""
 
 
 LIGNE_MARQUE = re.compile(r"^[ \t]*(?:[•*–-][ \t]*)?marque[ \t]*:.*$\n?", re.I | re.M)
@@ -152,7 +159,7 @@ def avec_liste(f):
 
 
 def relire(f, demander):
-    """Relecture : toute phrase interdite est réécrite (une fois), sinon c'est un doute."""
+    """Relecture : toute phrase interdite est réécrite (une fois) par `demander`, sinon c'est un doute."""
     f["doutes"] = list(f.get("doutes") or [])
     for champ in ("titre", "description"):
         mauvaises = phrases_interdites(f[champ], f.get("matiere"))
@@ -167,8 +174,8 @@ def relire(f, demander):
                          {"type": "object", "additionalProperties": False, "required": ["texte"],
                           "properties": {"texte": {"type": "string"}}}, delai=120)
             f[champ] = r["texte"].strip()
-        except claude.ErreurClaude:
-            pass
+        except RedacteurIndisponible as e:
+            journal.warning("réécriture du %s impossible : %s", champ, e)      # le texte reste interdit : doute ci-dessous
         if phrases_interdites(f[champ], f.get("matiere")):
             f["doutes"].append("phrase interdite restée dans le %s" % champ)
     return f
@@ -200,25 +207,27 @@ def verifier_tout(f):
     return f
 
 
+def _personne(*_, **__):
+    raise RedacteurIndisponible("personne pour réécrire")
+
+
 def mettre_aux_regles(f, demander=None):
     """Une fiche écrite avant les règles E1/E2 : marque « Sans marque », plus de ligne « Marque : … », et
-    relecture des phrases devenues interdites (« neuf », « jamais porté »…)."""
-    demander = demander or claude._demander
+    relecture des phrases devenues interdites (« neuf », « jamais porté »…). Sans `demander`, elles deviennent un doute."""
     f = dict(f)
     f["marque"] = config.MARQUE_ANNONCE
     f["description"] = sans_mesures(sans_ligne_marque(f.get("description") or ""))
-    return verifier_tout(relire(avec_liste(f), demander))
+    return verifier_tout(relire(avec_liste(f), demander or _personne))
 
 
-def rediger(article, demander=None, systeme=None):
-    """`systeme` : la consigne du compte (celle de Vittoria par défaut)."""
-    demander = demander or claude._demander
+def rediger(article, demander, systeme=None):
+    """`demander` : celui qui écrit (claude.demander). `systeme` : la consigne du compte (celle de Vittoria par défaut)."""
     message = ("Taille vendue : %s (bouton « %s »).\nTitre de la page : %s\n\nTEXTE DE LA PAGE :\n%s"
                % (article["taille"], article.get("bouton_taille") or "", article.get("titre_page", ""),
                   article.get("texte", "")[:20000]))
     try:
         f = demander(systeme or SYSTEME, message, SCHEMA, delai=180)
-    except claude.ErreurClaude as e:
+    except RedacteurIndisponible as e:
         raise ErreurRedaction("Claude n'a pas rédigé la fiche (%s)" % e) from None
     f["marque"] = config.MARQUE_ANNONCE          # règle E2
     f["details"], f["description"] = f["description"], ""      # règle AC2 : pour le contrôle des photos, jamais publié

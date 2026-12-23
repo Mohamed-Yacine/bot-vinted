@@ -13,6 +13,7 @@ import sys
 import time
 
 from . import adspower, config, verifications
+from .prix import centimes
 
 URL_VENDRE = "https://www.vinted.fr/items/new"
 
@@ -406,12 +407,6 @@ def conseil_prix(texte):
             % (p[0], p[2], p[1]))
 
 
-def centimes(texte):
-    """« 58,90 € », « 58.9 » → 5890. None si ce n'est pas un prix."""
-    m = re.fullmatch(r"(\d+)(?:[.,](\d{1,2}))?", re.sub(r"[\s€]", "", texte or ""))
-    return int(m.group(1)) * 100 + int((m.group(2) or "0").ljust(2, "0")) if m else None
-
-
 def ecarts(voulu, lu):
     """Compare, À L'IDENTIQUE, ce qu'on voulait écrire à ce que la page affiche. Liste vide = tout a pris."""
     from . import annonce
@@ -496,19 +491,17 @@ def remplir(page, a, garde):
 
 def essai(compte, ref, envoyer=None):
     """Règle 7 : remplit tout, relit tout, capture tout, N'ENVOIE RIEN. Renvoie le compte rendu."""
-    from . import annonce, base, carte_envoi, chaine, comptes, gardien, prix, redaction
+    from . import annonce, carte_envoi, carte_fiche, claude, comptes, depot_fiches, depot_prix, gardien, redaction
     sortie = config.DATA / "vinted_essai"
     sortie.mkdir(parents=True, exist_ok=True)
     envoyer = envoyer or (lambda texte, photo=None: print(texte, photo or ""))
-    chaine.suivre_cartes(compte)                              # une ✏️ validée est d'abord reportée dans la fiche
+    carte_fiche.suivre_cartes(compte)                              # une ✏️ validée est d'abord reportée dans la fiche
     f = trouver_fiche(compte, ref)
     validee = carte_envoi.validee(compte, f["id"])            # ce que Yacine a validé ne se réécrit pas
-    propre = f if validee else redaction.mettre_aux_regles(f)      # E1/E2 sur une fiche écrite avant ces règles
+    propre = f if validee else redaction.mettre_aux_regles(f, demander=claude.demander)      # E1/E2 sur une fiche écrite avant ces règles
     if propre["description"] != f["description"] or propre["titre"] != f["titre"]:
-        with base.connexion() as c:
-            c.execute("UPDATE fiches SET titre=?, description=? WHERE id=? AND compte=?",
-                      (propre["titre"], propre["description"], f["id"], compte))
-    a_prix = prix.article(f["id"], f["compte"])
+        depot_fiches.changer(compte, f["id"], titre=propre["titre"], description=propre["description"])
+    a_prix = depot_prix.article(f["id"], f["compte"])
     a = annonce.depuis_fiche(propre, a_prix["prix"] if a_prix else None, photos_de(f))
     a = validee or a             # une carte validée passe avant la fiche (règle P9)
     problemes = a.problemes() + ["fiche : " + d for d in propre.get("doutes", [])]

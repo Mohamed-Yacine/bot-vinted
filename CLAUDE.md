@@ -65,19 +65,23 @@ Claude construit le bot avec Yacine, étape par étape.
 L'idée : séparer CE QUE fait le bot (ses règles) de COMMENT il le fait (Vinted, Shein, Telegram, base, Claude, Codex, heure).
 Le jour où Vinted change sa page, aucune règle ne bouge ; le jour où Yacine change une règle, aucune page ne bouge.
 - DEV1. QUI FAIT QUOI (pas de nouveaux dossiers : ces rôles existent déjà ; tout nouveau fichier est ajouté ici) :
-  - Règles (le cœur) : `prix`, `style`, `annonce`, `champs`, `comptes`, `entrepot`, `rythme`, `redaction`, `redaction_eden`.
-  - Actions (ce que Yacine demande) : `chaine` (chercher), `carte_envoi` (contrôler), `publication` et `publieur` (publier), `controle_prix`,
-    `stock` (retrouver une fiche).
-  - Entrée : `telegram`, `aiguillage`, `__main__`, `tableau`. Ils transmettent et affichent, ils ne décident d'aucune règle.
-  - Technique : `vinted`, `gardien`, `shein`, `verifications`, `adspower`, `claude`, `envoi`, `base`, `boutique`, `cartes`, `alertes`,
-    `verrou`, `brancher`, `correcteur`, et `studio.py`. Réglages : `config`.
+  - Règles (le cœur) : `prix`, `style`, `annonce`, `champs`, `comptes`, `entrepot`, `rythme`, `limites_shein`, `redaction`,
+    `redaction_eden`, `calendrier` (jour et heure de Paris).
+  - Actions (ce que Yacine demande) : `chaine` (chercher), `seance_photo` (photos d'une fiche), `carte_fiche` (carte d'une fiche en doute),
+    `carte_envoi` (contrôler), `publication` et `publieur` (publier), `controle_prix`, `recalage` (rythme des prix), `stock` (retrouver
+    une fiche), `ordres` (réponse à chaque commande tapée).
+  - Entrée : `telegram`, `aiguillage`, `__main__`, `guichet_cartes` (cartes et boutons), `courrier` (alertes, bilan du soir), `tableau`.
+    Ils transmettent et affichent, ils ne décident d'aucune règle.
+  - Mémoire : `base`, `depot_prix` et `depot_fiches` (seuls à écrire les prix et les fiches, avec `publieur` au moment du clic : vérifié par
+    les tests), `memoire_rythme`, `visites_shein`, `cartes`, `alertes`, `boutique`.
+  - Technique : `vinted`, `gardien`, `shein`, `verifications`, `adspower`, `claude`, `envoi`, `verrou`, `brancher`, `correcteur`,
+    `surveillance` (santé du serveur), et `studio.py`. Réglages : `config`.
 - DEV2. SENS UNIQUE. Une règle n'appelle jamais une page, Telegram, Claude NI LA BASE ; l'heure et le hasard lui sont donnés aussi.
-  Exemples à copier : `ControlePrix(lecteur=…)`, `Rythme(compte, hasard=…)`, `redaction.rediger(…, demander=…)`, `maintenant=None`.
-  Demi-exemple : `Publieur(compte, controle=…)` reçoit le contrôle du prix, mais fabrique encore lui-même son rythme et son gardien.
-- DEV3. ON RANGE EN PASSANT. Pas de grande refonte (Yacine l'a refusée le 22/12/2026). Tout NOUVEAU code respecte DEV1 et DEV2 ; l'ancien
-  n'est rangé que s'il faut déjà le modifier, sans changer ce qu'il fait, tests verts avant et après. Encore mélangés (enlever un nom
-  quand c'est fait) : `prix` (base, cartes, heure, hasard), `style` et par lui `comptes` (base), `rythme` (base, `chaine`), `redaction`
-  (vrai Claude par défaut), `champs` (importe `vinted`), `chaine` et `__main__` (gros, à découper petit à petit).
+  `tests/test_architecture.py` le vérifie tout seul : un fichier de règles nouveau s'ajoute à sa liste `RANGES`, on n'en enlève jamais.
+  Exemples à copier : `prix.ArticlePrix` (règles) et `depot_prix` (base), `limites_shein` et `visites_shein`,
+  `Rythme(compte, memoire, hasard)`, `redaction.rediger(…, demander=…)`, `Publieur(compte, controle=…, cadence=…, garde=…)`.
+- DEV3. ON RANGE EN PASSANT. Le grand rangement est fait (23/12/2026, feu vert de Yacine). Tout NOUVEAU code respecte DEV1 et DEV2 ; ne pas
+  relancer de refonte. Si un fichier redevient mélangé, le ranger quand on y touche, sans changer ce qu'il fait, tests verts avant et après.
 - DEV4. LE CYCLE, un comportement à la fois : Yacine valide la règle en français → 🔴 un test qui échoue POUR LA BONNE RAISON (pas
   « fonction introuvable ») → 🟢 le code minimal → 🔵 nettoyage, tests verts. Un test vert dès le départ ne prouve rien : casser la règle
   exprès pour vérifier qu'il la protège. Pas de code qu'aucun test ne demande ; un test neuf ne se retouche pas pour passer. Une
@@ -89,7 +93,7 @@ Le jour où Vinted change sa page, aucune règle ne bouge ; le jour où Yacine c
   vérifient en vrai : vraies pages Shein (`tests/pages/`) et `pilote.vinted essai`, captures à l'appui, sans jamais publier.
 - DEV7. BUG : le reproduire pour de vrai → un test rouge qui le montre → corriger → vérifier dans le bot. Jamais au feeling.
   Erreur prévue (page lente, prix refusé) = dite clairement à Yacine. Erreur imprévue = au journal ET visible, jamais avalée.
-  Restent des `except … : pass`, à revoir en passant : `gardien._ranger`, `redaction.relire`, `adspower.fermer`, `shein`, `__main__`.
+  Aucun `except … : pass` dans `pilote/` (vérifié par `tests/test_architecture.py`) : au minimum une ligne au journal.
 - DEV8. ÉCRIRE SIMPLE. Noms complets et en français ; un commentaire dit POURQUOI, pas quoi ; un objet agit lui-même au lieu qu'on lise ses
   données pour décider à sa place ; ne pas toucher aux fichiers hors sujet. À la fin, dire à Yacine en trois phrases ce qui a été fait et
   quel fichier lire. Une règle ne convient pas : le dire, ne pas la contourner.
@@ -107,7 +111,7 @@ Le jour où Vinted change sa page, aucune règle ne bouge ; le jour où Yacine c
 ## Plusieurs comptes, aucun mélange (règles MC1–MC4 validées par Yacine le 22/12/2026)
 - MC1 FAIT (tests : `tests/test_deux_comptes.py`). Le même article Shein peut être sur deux comptes : une ligne par compte ET
   article dans `fiches` et `prix_articles`, donc sa fiche, son prix, son plancher et ses alertes. Toujours passer le compte :
-  `prix.article(id, compte)`. Sans compte, un article présent deux fois = None ou refus, jamais deviné. Sur Telegram, le bot
+  `depot_prix.article(id, compte)`. Sans compte, un article présent deux fois = None ou refus, jamais deviné. Sur Telegram, le bot
   affiche alors « 4742 eden », à retaper tel quel : « annonce 4742 eden ».
 - MC2 FAIT (tests : `tests/test_comptes_separes.py`). Nom de compte mal écrit (« cherche … edden », « vittoria ») = rien ne part, le
   bot propose le bon nom (`aiguillage.compte_mal_ecrit`). Compte absent de `config.TAILLE_COMPTE` = ni recherche ni publication.
@@ -229,12 +233,12 @@ B3. Aux pieds, la modèle porte toujours ses baskets rétro beige unies (ligne �
     les baskets de running grises posées par terre dans sa chambre.
 R1. (abandonnée le 21/12/2026 par Yacine) On garde la chambre d'origine : devant le miroir, on voit surtout le lit.
 
-## Prix (`pilote/prix.py`, réglages dans `pilote/config.py`)
+## Prix (règles : `pilote/prix.py`, base : `depot_prix.py`, réglages : `config.py`)
 - Montants en centimes. Baisses et offres sont calculées mais PAS encore appliquées sur Vinted.
 - RÈGLES PL1–PL5 (21/12/2026, priorité 3 de l'audit, OBLIGATOIRE avant d'ouvrir la publication ;
   tests : `tests/test_plancher.py`) :
   PL1. Un seul point d'écriture : `prix.au_dessus_du_plancher()`. `prix_affiche`, `releve`,
-       `fixer_a_la_main`, `achat_reel` et `baisse_verifiee` passent toutes par là.
+       `fixe_a_la_main`, `paye` et `baisse` passent toutes par là.
   PL2. Pas de prix d'achat connu = pas de prix à la main (avant, le contrôle était sauté).
   PL3. « achat <payé> » recalcule le plancher ET remonte le prix affiché s'il passe dessous
        (même un prix fixé à la main), avec une ligne « remontee » dans le journal du jour.
@@ -247,7 +251,7 @@ R1. (abandonnée le 21/12/2026 par Yacine) On garde la chambre d'origine : devan
   Commande Telegram « prix » : affiche la grille actuelle.
 - LE PLANCHER : jamais sous le plus haut de (achat + 10 €) et (achat × 1,4). Jamais rien vendu ni accepté dessous.
 - LE VRAI PRIX D'ACHAT : prix réellement payé, coupons déduits, dans la taille vendue (S ou M).
-  - Pas de carte « fiche » sans relevé Shein de moins de 24 h, taille cliquée (`prix.ligne_carte` refuse sinon).
+  - Pas de carte « fiche » sans relevé Shein de moins de 24 h, taille cliquée (`depot_prix.ligne_carte` refuse sinon).
   - Le relevé se fait dans un profil AdsPower « shein » à part, JAMAIS dans un profil de compte Vinted.
     Captcha = on s'arrête, on ne contourne jamais.
   - « achat <article> <montant> » sur Telegram : corrige le prix d'achat, le plancher et la marge de la vente.
@@ -267,7 +271,7 @@ R1. (abandonnée le 21/12/2026 par Yacine) On garde la chambre d'origine : devan
 - RECALAGE : toutes les 10 ventes, carte « finance » à Yacine (marge moyenne, délai, ventes par premier prix,
   coût des offres/baisses + proposition de grille). La grille ne change qu'après son ✅.
 
-## Shein et chaîne des fiches (`pilote/shein.py`, `redaction.py`, `chaine.py`, `adspower.py`)
+## Shein et chaîne des fiches (`pilote/shein.py`, `redaction.py`, `chaine.py`, `seance_photo.py`, `adspower.py`)
 - Installation (une fois) : `Installer_Shein.command` sur le Mac. Clé API AdsPower → `~/.config/adspower-api-key`,
   proxy Shein → `~/.config/shein-proxy` (sur le serveur, jamais affichés, jamais sur le Mac).
 - LE PROFIL « Shein » (AdsPower, créé par l'API locale) : réservé à la recherche. JAMAIS un profil de compte Vinted,
@@ -366,7 +370,7 @@ R1. (abandonnée le 21/12/2026 par Yacine) On garde la chambre d'origine : devan
 - P5 FAIT (`pilote/controle_prix.py`, tests : `tests/test_controle_prix.py`). Prix Shein relu juste avant. « Trop monté » =
   notre prix passerait sous le plancher calculé au prix du jour. Répond oui ou non, ne change jamais un prix. Page
   illisible ou vérification = non. Rupture chez Shein = non (F1). À brancher dans la publication.
-  Le contrôle du prix est une VISITE : `chaine.visite_permise()` (une visite Shein par heure, recherche comprise ; rien après
+  Le contrôle du prix est une VISITE : `visites_shein.visite_permise()` (une visite Shein par heure, recherche comprise ; rien après
   3 vérifications) et `verrou.un_seul("shein")` (un seul programme sur Shein, même un script lancé à la main). Trop tôt, occupé
   ou vérification = `Verdict.quand` (réessayer plus tard), sans alerte. Tests : `tests/test_shein_partage.py`.
 - P8 FAIT (`pilote/carte_envoi.py`, `pilote/champs.py`, tests : `tests/test_carte_envoi.py`). RIEN ne part sans le ✅ de Yacine sur la
