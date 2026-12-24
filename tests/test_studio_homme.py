@@ -1,4 +1,4 @@
-"""Le studio au masculin (compte Eden, demandes de Yacine du 22/12/2026) — et rien de changé pour Vittoria.
+"""Le studio au masculin (compte Eden, demandes de Yacine du 22/12/2026) — et rien de changé pour Alexia.
 
   EH1. Son visage n'est jamais visible, même en partie.
   EH3. Du torse aux chaussures, téléphone hors du cadre.

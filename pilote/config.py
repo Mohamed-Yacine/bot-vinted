@@ -111,7 +111,7 @@ TAILLE_COMPTE = {"vittoria_nike": "M", "eden": "M"}   # la taille du modèle ; l
 RAMPE = [1, 2, 3]
 RAMPE_ENSUITE = 5
 # Règle P4 (22/12/2026) : les heures et les écarts de publication, en secondes.
-PUBLICATION = {"debut": 9, "ouverture_varie": 55 * 60, "fin": 22, "marge_fin": 10 * 60, "ecart": (45 * 60, 150 * 60)}
+PUBLICATION = {"debut": 9, "ouverture_varie": 55 * 60, "fin": 22, "marge_fin": 10 * 60, "ecart": (45 * 60, 90 * 60)}
 DEBUT_COMPTES = {}      # compte déjà ancien, qui publiait avant le bot : {"nom": "2026-01-31"}
 
 SILENCE = 30 * 60          # un message identique ne repart pas avant 30 minutes

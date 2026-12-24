@@ -1,4 +1,4 @@
-"""La niche de Vittoria (précisée par Yacine le 22/12/2026) : pantalons cargo ET outdoor amples, Y2K, vintage 90.
+"""La niche de Alexia(précisée par Yacine le 22/12/2026) : pantalons cargo ET outdoor amples, Y2K, vintage 90.
 
   S1 élargie : cargo, parachute, nylon, gorpcore, outdoor… à condition que ce soit un pantalon AMPLE, pour femme.
   N1. « vintage » se dit toujours « style vintage » : l'article est récent, il n'est pas d'époque.

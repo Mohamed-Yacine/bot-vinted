@@ -3,7 +3,7 @@
   - Entre 9 h et 22 h seulement. La journée commence à une heure un peu différente chaque jour.
   - Au plus le nombre d'annonces de la rampe, ce compte seulement : 1, puis 2, puis 3, puis 5 par jour, comptés à partir
     de la PREMIÈRE annonce (décidé par Yacine le 22/12/2026). Un jour sans annonce ne fait pas monter la rampe.
-  - Un écart au hasard entre deux annonces (45 min à 2 h 30), gardé en mémoire : un redémarrage n'efface rien.
+  - Un écart au hasard entre deux annonces (45 min à 1 h 30 ; 2 h 30 avant le 24/12/2026, changé par Yacine), gardé en mémoire : un redémarrage n'efface rien.
   - Le retard n'est jamais rattrapé en rafale.
 """
 import random
@@ -62,7 +62,7 @@ class TestP4(_Base):
             ok, prochaine, _ = self.permis(h(j, 11, 1))          # un nouvel objet : rien n'est gardé en mémoire vive
             self.assertFalse(ok)
             ecart = prochaine - h(j, 11)
-            self.assertTrue(45 * 60 <= ecart <= 150 * 60, ecart)
+            self.assertTrue(45 * 60 <= ecart <= 90 * 60, ecart)
             ecarts.add(round(ecart))
             self.assertFalse(self.permis(prochaine - 1)[0])
             self.assertTrue(self.permis(prochaine + 1)[0])

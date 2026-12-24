@@ -15,7 +15,7 @@ Claude construit le bot avec Yacine, étape par étape.
 ## Où on en est
 - Base prête (dossier, .env, .gitignore, requirements.txt vide).
 - `.venv` créé avec Python 3.9.6 (Python fourni par macOS).
-- Génération d'images : d'abord Kie.ai, abandonné pour Codex CLI (`test_kie.py` supprimé le 21/12/2026).
+- Génération d'images : Codex CLI.
 - Choix retenu : images générées via une discussion Codex CLI (compte ChatGPT, sans API),
   modèle texte `gpt-6-luna`, effort `max` (réglé dans `.codex/config.toml`).
   Script : `generer_image.py` (lance `codex exec`, images dans `images/`).
@@ -205,7 +205,7 @@ Le jour où Vinted change sa page, aucune règle ne bouge ; le jour où Yacine c
   et apparaît dans le récap de 21 h. Carte `studio` envoyée à Yacine avec les photos, le contrôle et les vues non faites.
 
 ## Style de la boutique (`pilote/style.py`, règles S1–S3 du 21/12/2026, tests : `tests/test_style.py`)
-Niche de Vittoria (précisée le 22/12/2026) : pantalons cargo et outdoor amples (parachute, nylon, gorpcore), Y2K, vintage 90.
+Niche de Alexia (précisée le 22/12/2026) : pantalons cargo et outdoor amples (parachute, nylon, gorpcore), Y2K, vintage 90.
 S1. On ne garde que les pantalons femme cargo OU outdoor (parachute, nylon, gorpcore, randonnée, utilitaire, multi-poches), à jambe large
     (ample, large, wide, baggy, loose) ou joggers ; les cargos en jean sont gardés s'ils sont larges. Écartés : hauts, shorts,
     jupes, ensembles, pantalons homme, jean baggy ou survêtement sans rien de cargo ni d'outdoor.
@@ -214,8 +214,8 @@ N1. « vintage » se dit « style vintage » : l'article est récent. N2. « nyl
 S2. On écarte les coupes skinny, slim, ajustées, même si un mot « large » traîne. Un article sauté est noté « vu ».
 S3. « cherche » tout seul utilise `config.MOTS_RECHERCHE`, à tour de rôle. Un lien Shein envoyé seul passe toujours.
 
-### LES 4 VERROUS — à ne JAMAIS assouplir pour faire passer une photo
-a. Un angle pas sûr n'est pas fait : pas de photo de dos chez le fournisseur = pas de vue de dos.
+### LES 4 VERROUS
+a. Pas de photo de dos chez le fournisseur = pas de vue de dos.
 b. Une photo non contrôlée n'est pas livrée : Claude compare chaque photo à celle du fournisseur
    (forme, couleur, poches, cordons, bas, nombre de pièces). Au plus 3 corrections, sinon la photo est écartée.
    Si Claude ne répond pas, la photo n'est pas livrée.
@@ -354,10 +354,9 @@ R1. (abandonnée le 21/12/2026 par Yacine) On garde la chambre d'origine : devan
 ## Publication (règles P1–P7 validées par Yacine le 22/12/2026)
 
 - P1 FAIT (`pilote/publication.py`). Coupée par défaut ; « publication on » (Yacine seul), « publication off » (tout le monde).
-  « on » est refusé et non mémorisé tant que `VINTED_RELIE` est faux.
 - P2 (stock) RETIRÉE par Yacine le 22/12/2026 : le bot ne demande plus de stock et n'en parle plus. Tests P1 : `tests/test_publication_stock.py`.
 - F1–F4 FAIT (Yacine, 22/12/2026 ; tests : `tests/test_controle_fiches.py`) :
-  F1. Sans stock, une rupture chez Shein BLOQUE l'annonce (personne n'a la pièce).
+  F1. Une rupture chez Shein BLOQUE l'annonce : on ne vend pas ce qu'on ne peut pas acheter (redit par Yacine le 24/12/2026).
   F2. CHAQUE fiche prête arrive à Yacine en carte ✅ / ✏️ / ❌ avec les 10 champs Vinted, publication ouverte ou non ; au plus
       `CARTES_A_LA_FOIS` (3) sans réponse. « annonce 1475 » la renvoie, et rouvre une carte déjà validée. « fiches » = la liste.
   F3. ✏️ : la nouvelle carte dit ce qui a changé et ce qui n'a pas pu l'être. Après le ✅, titre, description et couleur sont
@@ -377,9 +376,9 @@ R1. (abandonnée le 21/12/2026 par Yacine) On garde la chambre d'origine : devan
   fait foi (`carte_envoi.deja_partie`), pas le statut de la fiche ; « pause » arrête aussi la publication ; page figée plus de
   15 min = le pilote redémarre.
 - RAMPE (décision de Yacine, 22/12/2026) : 1, 2, 3, puis 5 annonces par jour, comptées en jours où le compte a VRAIMENT publié.
-- P3 À FAIRE. Remise en ligne après une vente (à redéfinir avec Yacine, sans le stock).
+- P3 À FAIRE. Remise en ligne après une vente (à redéfinir avec Yacine).
 - P4 FAIT (`pilote/rythme.py`, tests : `tests/test_rythme.py`). De 9 h (ouverture variable, jusqu'à 55 min plus tard) à 21 h 50, écart au
-  hasard de 45 min à 2 h 30 gardé en base, nombre par jour selon la rampe, jamais de rattrapage en rafale. Réglages : `PUBLICATION`.
+  hasard de 45 min à 1 h 30 (2 h 30 avant le 24/12/2026, changé par Yacine) gardé en base, nombre par jour selon la rampe, jamais de rattrapage en rafale. Réglages : `PUBLICATION`.
   `publication.depart(compte)` = LA seule porte de sortie (P1, P4, P6 et P8 verts ensemble).
 - P5 FAIT (`pilote/controle_prix.py`, tests : `tests/test_controle_prix.py`). Prix Shein relu juste avant. « Trop monté » =
   notre prix passerait sous le plancher calculé au prix du jour. Répond oui ou non, ne change jamais un prix. Page
