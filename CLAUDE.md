@@ -98,14 +98,14 @@ Le jour où Vinted change sa page, aucune règle ne bouge ; le jour où Yacine c
   données pour décider à sa place ; ne pas toucher aux fichiers hors sujet. À la fin, dire à Yacine en trois phrases ce qui a été fait et
   quel fichier lire. Une règle ne convient pas : le dire, ne pas la contourner.
 
-## Règles depuis le blocage du compte de Vittoria (Yacine, 23/12/2026)
-- Publication COUPÉE. `vittoria_nike` est bloqué définitivement par Vinted : ne plus jamais ouvrir ce compte avec le bot.
+## Règles Vinted (Yacine, 23/12/2026)
+- Publication OFF pour le moment jusqu'a ce que Yacine decide de dire Publication ON.
   La recherche Shein, les fiches et leur contrôle sur Telegram continuent, sans publier.
 - NM1 FAIT (tests : `test_studio_annonce.py`, `test_audit_lot2.py`). PAS DE MANNEQUIN : aucune photo portée fabriquée, même sur demande
   (`studio.MANNEQUIN = False`). L'annonce = à plat de face + à plat de dos ; une ancienne `face.png` n'est plus jamais reprise. Les règles
   sur la modèle (PH1 à PH4, CH1, B3, H1, EH4, EH5) dorment.
-- NM2 (consigne, pas du code). Les 3 premiers articles de chaque mois sont faits À LA MAIN par Yacine : vêtements qu'il a achetés et qu'il a en main.
-- DC1–DC5 FAIT (tests : `tests/test_photo_produit.py`). `/photo` : un vêtement que Yacine ou Adnene a en main revient sur SON parquet.
+- NM2 FAIT (consigne, pas du code). Les 3 premiers articles de chaque mois sont faits À LA MAIN par Yacine : vêtements qu'il a achetés et qu'il a en main.
+- DC1–DC5 FAIT (tests : `tests/test_photo_produit.py`). `/photo` : un vêtement que Yacine ou Adnene a en main revient sur le parquet d'Eden.
   DC1. Le vêtement n'est jamais modifié ni redessiné (aucun générateur d'images) : détouré, recadré, posé sur une vraie photo du sol.
   DC2. Coupé par le bord de la photo : le bot dit de quel côté. DC3. Détourage raté : un conseil, jamais une photo moche ; grand vide au milieu (blanc sur blanc) : il prévient.
   DC4. Photo du sol vide avec la légende « /parquet » = nouveau décor (`data/decor/parquet.jpg`).
@@ -113,7 +113,7 @@ Le jour où Vinted change sa page, aucune règle ne bouge ; le jour où Yacine c
   Sur le serveur : `onnxruntime` et `data/modeles/isnet-general-use.onnx` (pas sur GitHub).
 
 ## Boutique et références de compte
-- Vittoria vend uniquement des pantalons cargo et outdoor AMPLES pour femme, tailles M (voir Planning des comptes).
+- Alexia vend uniquement des pantalons cargo et outdoor AMPLES pour femme, tailles M (voir Planning des comptes).
 - Un compte = un dossier `data/comptes/<nom>/` sur le serveur. Un nouveau compte ne touche jamais aux autres dossiers.
 - Références d'un compte : personne.png, chambre.png, parquet.png, fiche.txt, profil.png,
   dans `comptes/<nom>/references/` sur le Mac et `data/comptes/<nom>/references/` sur le serveur.
@@ -127,7 +127,7 @@ Le jour où Vinted change sa page, aucune règle ne bouge ; le jour où Yacine c
   article dans `fiches` et `prix_articles`, donc sa fiche, son prix, son plancher et ses alertes. Toujours passer le compte :
   `depot_prix.article(id, compte)`. Sans compte, un article présent deux fois = None ou refus, jamais deviné. Sur Telegram, le bot
   affiche alors « 4742 eden », à retaper tel quel : « annonce 4742 eden ».
-- MC2 FAIT (tests : `tests/test_comptes_separes.py`). Nom de compte mal écrit (« cherche … edden », « vittoria ») = rien ne part, le
+- MC2 FAIT (tests : `tests/test_comptes_separes.py`). Nom de compte mal écrit (« cherche … edden », « alexa ») = rien ne part, le
   bot propose le bon nom (`aiguillage.compte_mal_ecrit`). Compte absent de `config.TAILLE_COMPTE` = ni recherche ni publication.
 - MC3 FAIT (tests : `tests/test_bon_compte_vinted.py`). `Gardien` lit le pseudo connecté (`gardien.PSEUDO`) à l'ouverture de la page
   de vente ET juste avant l'envoi. Autre compte ou pseudo illisible = compte arrêté + alerte ; « compte ok » relit avant de reprendre.
@@ -136,11 +136,11 @@ Le jour où Vinted change sa page, aucune règle ne bouge ; le jour où Yacine c
 - MC4 FAIT (tests : `tests/test_comptes_separes.py`). Chaque compte utilise SES photos modèles et SON profil AdsPower.
 
 ## Planning des comptes (22/12/2026) : un profil = une niche
-- Compte Vittoria (`vittoria_nike`) : EN COURS. Pantalons cargo / outdoor amples, Y2K, vintage 90, rien d'autre (pas de PAVTROS).
+- Compte Alexia (`alexia_nike`) : EN COURS. Pantalons cargo / outdoor amples, Y2K, vintage 90, rien d'autre (pas de PAVTROS).
 - Compte Eden : EN PRÉPARATION. Compte Vinted créé par Yacine le 22/12/2026, profil AdsPower « Eden ».
   Niche : coupe-vent vintage, sweats, doudounes asiatiques, bombers larges, PAVTROS ; style streetwear asiatique, vintage.
   Mots de recherche : « coupe-vent vintage », « heavyweight », « boxy », « bomber oversize ».
-  La règle « uniquement cargo et outdoor amples » et le style S1–S3 valent pour Vittoria, pas pour Eden.
+  La règle « uniquement cargo et outdoor amples » et le style S1–S3 valent pour Alexia, pas pour Eden.
   Étapes, une à la fois, chacune validée par Yacine avant le code :
   1. FAIT (22/12/2026). `pilote/comptes.py` = les réglages de chaque compte ; `style.StyleEden` = sa niche. Tests :
      `tests/test_compte_eden.py`, `tests/test_entrepot_ue.py`. Règles validées par Yacine :
@@ -182,11 +182,6 @@ Le jour où Vinted change sa page, aucune règle ne bouge ; le jour où Yacine c
 - Usage : `.venv/bin/python studio.py <compte> articles/<article>`. Codex fabrique, Claude contrôle.
 - `articles/<article>/article.json` est écrit par Claude APRÈS avoir lu les photos du fournisseur :
   titre, type (`bas`), description de contrôle, et pour chaque photo l'angle VRAIMENT photographié et le coloris.
-- Rendu amateur : pris au téléphone par la vendeuse, cadrage de la taille aux baskets un peu de travers,
-  souvent dans le miroir, lumière de la pièce ou flash (jamais de studio), léger grain, appui sur une jambe,
-  deux mains qui font des choses différentes, petits plis. Toujours la modèle, la chambre et la fiche du compte.
-- Le VISAGE de la modèle n'est JAMAIS visible (téléphone devant, tête tournée ou hors cadre).
-- Chaque photo doit être PHYSIQUEMENT POSSIBLE pour une femme seule avec son téléphone (vérifié au contrôle).
 - Photo du fournisseur avec quelqu'un : on ne garde que le vêtement, jamais son visage ni son corps.
 - Vues d'un pantalon : face (miroir), profil (même scène, elle s'est tournée), dos aux TROIS QUARTS dans le miroir
   (une épaule vers le miroir, téléphone toujours tourné vers le miroir ; jamais complètement de dos avec le
